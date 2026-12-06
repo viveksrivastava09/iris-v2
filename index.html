@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IRIS v2 – Insect establishment risk, spread and crop impact (prototype)</title>
+<meta name="description" content="Prototype v2: establishment risk (climate, host crops, degree-days), spread and crop-impact simulator, and 2027 evaluation tracker for 13 crop pests and 9 beneficial insects in the Canadian Prairies.">
+<!-- Prototype for review: keep it out of search engines until it is approved for public release. -->
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#2E6B34">
+<link rel="stylesheet" href="assets/vendor/leaflet.css">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<a class="skip" href="#main" data-i18n="skip">Skip to content</a>
+<div class="ribbon" role="note"><span data-i18n="ribbon"></span></div>
+<header class="site-header">
+  <div class="wrap hdr">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#2E6B34"/><path d="M20 8c-5 6-5 18 0 24 5-6 5-18 0-24z" fill="#fff"/><path d="M9 15l8 4M31 15l-8 4M9 25l8-3M31 25l-8-3" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
+      <div><div class="name">IRIS <span class="v2">v2</span></div><div class="tag" data-i18n="tagline"></div></div>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button role="tab" id="tab-map" aria-selected="true" aria-controls="view-map" data-i18n="tabMap">Map</button>
+      <button role="tab" id="tab-spread" aria-selected="false" aria-controls="view-map" data-i18n="tabSpread">Spread</button>
+      <button role="tab" id="tab-compare" aria-selected="false" aria-controls="view-compare" data-i18n="tabCompare">Compare</button>
+      <button role="tab" id="tab-eval" aria-selected="false" aria-controls="view-eval" data-i18n="tabEval">Evaluation</button>
+      <button role="tab" id="tab-about" aria-selected="false" aria-controls="view-about" data-i18n="tabAbout">About</button>
+    </nav>
+    <button class="lang" id="langBtn" type="button" lang="fr">Français</button>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+  <section id="view-map" role="tabpanel" class="view active">
+    <aside class="panel" aria-label="Controls">
+      <label class="lbl" for="taxonSel" data-i18n="chooseInsect"></label>
+      <select id="taxonSel"></select>
+      <div class="lbl" data-i18n="choosePeriod"></div>
+      <div class="seg" role="radiogroup" id="perSeg">
+        <button role="radio" data-per="cur" aria-checked="true" data-i18n="perCur"></button>
+        <button role="radio" data-per="fut" aria-checked="false" data-i18n="perFut"></button>
+      </div>
+      <div id="mapCtl">
+        <div class="lbl" data-i18n="chooseLayer"></div>
+        <div class="seg seg3" role="radiogroup" id="laySeg">
+          <button role="radio" data-lay="risk" aria-checked="true" data-i18n="layRisk"></button>
+          <button role="radio" data-lay="clim" aria-checked="false" data-i18n="layClim"></button>
+          <button role="radio" data-lay="host" aria-checked="false" data-i18n="layHost"></button>
+        </div>
+        <div class="row"><label class="lbl inline" for="opacity" data-i18n="opacity"></label><input type="range" id="opacity" min="20" max="100" value="85"></div>
+        <label class="chk" id="exclWrap"><input type="checkbox" id="exclChk" checked> <span data-i18n="showExcl"></span></label>
+        <label class="chk" id="novelWrap" hidden><input type="checkbox" id="novelChk" checked> <span data-i18n="showNovel"></span></label>
+        <div id="card" class="card" aria-live="polite"></div>
+      </div>
+      <div id="spreadCtl" hidden>
+        <h2 class="sp-h" data-i18n="spTitle"></h2>
+        <p class="small" data-i18n="spIntro"></p>
+        <div id="spBody"></div>
+      </div>
+    </aside>
+    <div class="mapwrap">
+      <div id="map" role="application" aria-label="Map"></div>
+      <div class="maphint" id="maphint" data-i18n="clickHint"></div>
+    </div>
+  </section>
+
+  <section id="view-compare" role="tabpanel" aria-labelledby="tab-compare" class="view" hidden>
+    <div class="wrap narrow">
+      <h1 data-i18n="cmpTitle"></h1>
+      <p class="lede" data-i18n="cmpLede"></p>
+      <div class="chartbox">
+        <div class="legend-row" id="cmpLegend"></div>
+        <div id="cmpChart"></div>
+      </div>
+      <p class="small" data-i18n="cmpNote"></p>
+      <details class="tablev"><summary data-i18n="showTable"></summary><div id="cmpTable"></div></details>
+    </div>
+  </section>
+
+  <section id="view-eval" role="tabpanel" aria-labelledby="tab-eval" class="view" hidden>
+    <div class="wrap">
+      <h1 data-i18n="evTitle"></h1>
+      <p class="lede" data-i18n="evLede"></p>
+      <div id="evProgress" class="small"></div>
+      <h2 data-i18n="evSchedule"></h2>
+      <div id="evSched" class="tablev"></div>
+      <h2 data-i18n="evChecklist"></h2>
+      <div class="evbar">
+        <button type="button" id="evCsv" data-i18n="evExportCsv"></button>
+        <button type="button" id="evJson" data-i18n="evExportJson"></button>
+        <label class="btn" for="evFile"><span data-i18n="evImport"></span><input type="file" id="evFile" accept="application/json,.json" hidden></label>
+        <button type="button" id="evReset" data-i18n="evReset"></button>
+        <span id="evMsg" class="small" role="status"></span>
+      </div>
+      <div id="evTable" class="evtable"></div>
+      <h2 data-i18n="evParams"></h2>
+      <div id="evParamsT" class="tablev"></div>
+    </div>
+  </section>
+
+  <section id="view-about" role="tabpanel" aria-labelledby="tab-about" class="view" hidden>
+    <div class="wrap narrow prose" id="aboutBody"></div>
+  </section>
+</main>
+<div id="tip" class="tip" role="tooltip" hidden></div>
+<footer class="site-footer"><div class="wrap" id="footer"></div></footer>
+<script src="assets/vendor/leaflet.js"></script>
+<script src="assets/data.js"></script>
+<script src="assets/i18n.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
