@@ -775,6 +775,10 @@
     tipEl.style.left = x + "px"; tipEl.style.top = y + "px";
   });
 
+  // My farm "Report a pest" button: opens the IRIS form on the Surveys tab (nothing from My farm is passed to it)
+  var fmRep = $("fmReport");
+  if (fmRep) fmRep.addEventListener("click", function () { if (window.IRIS_APP) window.IRIS_APP.selectTab("surveys"); go("iris"); });
+
   window.IRIS_SURVEYS = {
     show: function () { if (SV.rendered !== lang || !$("svRoot").firstChild) render(); setTimeout(function () { SV.maps.forEach(function (m) { m.invalidateSize(); }); }, 0); },
     setLang: function (l) { lang = l === "fr" ? "fr" : "en"; var v = $("view-surveys"); if (v && !v.hidden) render(); else SV.rendered = null; },

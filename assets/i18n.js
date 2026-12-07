@@ -119,6 +119,8 @@ en: {
   fmGeo: "Use my location", fmGeoBusy: "Finding your location…", fmGeoErr: "Your location could not be found. Search or click the map instead.",
   fmBadFind: "Not found. Pick a name from the list or type latitude, longitude (e.g. 50.45, -104.61).",
   fmPrivacy: "Your location stays in this browser: it is not sent anywhere, saved or added to the page address.",
+  fmReport: "Report a pest",
+  fmReportNote: "Seen a pest in your field? Send a report through the IRIS field survey (Surveys tab). The location you chose here is not passed to the form; you set the report location in the form itself.",
   fmGrow: "I grow (leave all unticked to see every pest)",
   crops: {wheat: "Wheat", ocer: "Barley, oats or other cereals", canola: "Canola", mustard: "Mustard", pulses: "Pulses (peas, lentils, beans)", forage: "Forage legumes and hay"},
   fmClickHint: "Click the map to choose a location.", fmNoLoc: "Choose a location to see the insects there.",
@@ -171,6 +173,7 @@ en: {
 <li><b>IRIS results.</b> Reports grouped into 50 km hexagons, with counts by pest, crop, beneficial insect and month. The 2026 reports come from the Survey123 app; reports sent through this website appear live once online submissions open.</li>
 <li><b>Midgebusters trap survey.</b> The trap-registration and trap-count fields of the Midgebusters spreadsheet (site name, location, operator, set date, variety and refuge; count date, midge count, Zadoks stage, head counts and sample dates), with the trapping instructions.</li>
 <li><b>Midgebusters results.</b> The 2026 season (96 traps, 651 checks, 59,174 wheat midge) as season and weekly averages per trap in 50 km hexagons, with the weekly flight curve and the catch by crop stage.</li>
+<li><b>Report a pest</b> button in the <b>My farm</b> tab, which opens the IRIS field survey. The location chosen in My farm is not passed to the form.</li>
 </ul>
 <p>Submissions are stored in a private project spreadsheet that the IRIS team can download as CSV or Excel files. Online submissions are open: the forms send your answers directly to that spreadsheet.</p>
 <h2>Project team and contacts</h2>
@@ -223,7 +226,7 @@ en: {
 <li><b>Prairie confidence.</b> Low if the climate model had fewer than 10 occurrence records in the Prairie farm zone, if most known Prairie records fall outside its predicted area, or if the insect is documented in (or arrives most years in) a Prairie province where less than 25% of that province’s farm zone is mapped at risk. Otherwise it equals the climate-model confidence, but no higher than moderate with fewer than 30 records in the Prairie farm zone.</li>
 <li><b>Wheat midge scouting dates</b> use degree-days above 5 °C counted from 1 January, with 10, 50 and 90% adult emergence at 693, 784 and 874 degree-days (Elliott et al. 2009; Manitoba Agriculture). They are computed from 1970–2000 average monthly temperatures with the same single-sine method as the risk maps, assuming a constant daily rate within each month.</li>
 <li><b>Municipal boundaries:</b> Statistics Canada 2021 census subdivisions (generalized copy hosted by AAFC).</li>
-<li>A <b>Report a sighting</b> link to the IRIS field survey (Survey123) will be switched on after a privacy review of the survey results.</li>
+<li>The per-insect <b>Report a sighting</b> link to the IRIS Survey123 app stays switched off until a privacy review of the Survey123 results. Since v5, the <b>Report a pest</b> button in My farm opens the IRIS field survey on this site instead.</li>
 </ul>
 <h2>Limitations</h2>
 <ul>
@@ -351,6 +354,8 @@ fr: {
   fmGeo: "Utiliser ma position", fmGeoBusy: "Recherche de votre position…", fmGeoErr: "Votre position n’a pas pu être déterminée. Faites une recherche ou cliquez sur la carte.",
   fmBadFind: "Introuvable. Choisissez un nom dans la liste ou tapez latitude, longitude (p. ex. 50.45, -104.61).",
   fmPrivacy: "Votre position reste dans ce navigateur : elle n’est ni transmise, ni enregistrée, ni ajoutée à l’adresse de la page.",
+  fmReport: "Signaler un ravageur",
+  fmReportNote: "Vous avez vu un ravageur dans votre champ? Envoyez un rapport au moyen de l’enquête de terrain IRIS (onglet Enquêtes). L’emplacement choisi ici n’est pas transmis au formulaire; vous indiquez l’emplacement du rapport dans le formulaire lui-même.",
   fmGrow: "Je cultive (ne cochez rien pour voir tous les ravageurs)",
   crops: {wheat: "Blé", ocer: "Orge, avoine ou autres céréales", canola: "Canola", mustard: "Moutarde", pulses: "Légumineuses à grain (pois, lentilles, haricots)", forage: "Légumineuses fourragères et foin"},
   fmClickHint: "Cliquez sur la carte pour choisir un endroit.", fmNoLoc: "Choisissez un endroit pour voir les insectes qui s’y trouvent.",
@@ -403,6 +408,7 @@ fr: {
 <li><b>Résultats IRIS.</b> Rapports regroupés en hexagones de 50 km, avec des dénombrements par ravageur, culture, insecte utile et mois. Les rapports de 2026 proviennent de l’application Survey123; les rapports envoyés au moyen de ce site Web s’afficheront en direct dès l’ouverture des soumissions en ligne.</li>
 <li><b>Enquête Midgebusters.</b> Les champs d’inscription des pièges et de saisie des relevés du tableur Midgebusters (nom du site, emplacement, opérateur, date d’installation, variété et refuge; date du relevé, nombre de cécidomyies, stade Zadoks, dénombrements sur les épis et dates des échantillons), avec les instructions de piégeage.</li>
 <li><b>Résultats Midgebusters.</b> La saison 2026 (96 pièges, 651 relevés, 59 174 cécidomyies du blé) sous forme de moyennes par piège pour la saison et par semaine, en hexagones de 50 km, avec la courbe de vol hebdomadaire et les captures selon le stade de la culture.</li>
+<li>Un bouton <b>Signaler un ravageur</b> dans l’onglet <b>Ma ferme</b>, qui ouvre l’enquête de terrain IRIS. L’emplacement choisi dans Ma ferme n’est pas transmis au formulaire.</li>
 </ul>
 <p>Les soumissions sont conservées dans un tableur de projet privé que l’équipe IRIS peut télécharger en format CSV ou Excel. Les soumissions en ligne sont ouvertes : les formulaires envoient vos réponses directement dans ce tableur.</p>
 <h2>Équipe du projet et personnes-ressources</h2>
@@ -455,7 +461,7 @@ fr: {
 <li><b>Confiance pour les Prairies.</b> Faible si le modèle climatique comptait moins de 10 enregistrements dans la zone agricole des Prairies, si la plupart des enregistrements connus des Prairies sont hors de la zone prédite, ou si la présence de l’insecte est documentée (ou s’il arrive la plupart des années) dans une province des Prairies dont moins de 25 % de la zone agricole est cartographiée à risque. Sinon, elle égale la confiance du modèle climatique, sans dépasser « modérée » s’il y a moins de 30 enregistrements dans la zone agricole des Prairies.</li>
 <li><b>Les dates de dépistage de la cécidomyie du blé</b> reposent sur les degrés-jours au-dessus de 5 °C cumulés depuis le 1er janvier, avec une émergence de 10, 50 et 90 % des adultes à 693, 784 et 874 degrés-jours (Elliott et al. 2009; Agriculture Manitoba). Elles sont calculées à partir des températures mensuelles moyennes de 1970–2000 avec la même méthode du sinus simple que les cartes de risque, en supposant un taux quotidien constant au cours de chaque mois.</li>
 <li><b>Limites municipales :</b> subdivisions de recensement de 2021 de Statistique Canada (copie généralisée hébergée par AAC).</li>
-<li>Un lien <b>Signaler une observation</b> vers le relevé de terrain IRIS (Survey123) sera activé après un examen de la confidentialité des résultats du relevé.</li>
+<li>Le lien <b>Signaler une observation</b> propre à chaque insecte, vers l’application Survey123 d’IRIS, reste désactivé jusqu’à un examen de la confidentialité des résultats de Survey123. Depuis la v5, le bouton <b>Signaler un ravageur</b> de Ma ferme ouvre plutôt l’enquête de terrain IRIS sur ce site.</li>
 </ul>
 <h2>Limites</h2>
 <ul>
