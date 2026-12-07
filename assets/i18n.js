@@ -172,7 +172,7 @@ en: {
 <li><b>Midgebusters trap survey.</b> The trap-registration and trap-count fields of the Midgebusters spreadsheet (site name, location, operator, set date, variety and refuge; count date, midge count, Zadoks stage, head counts and sample dates), with the trapping instructions.</li>
 <li><b>Midgebusters results.</b> The 2026 season (96 traps, 651 checks, 59,174 wheat midge) as season and weekly averages per trap in 50 km hexagons, with the weekly flight curve and the catch by crop stage.</li>
 </ul>
-<p>Submissions are stored in a private project spreadsheet that the IRIS team can download as CSV or Excel files. Online submissions open once that spreadsheet is connected; until then the forms can be previewed but not sent.</p>
+<p>Submissions are stored in a private project spreadsheet that the IRIS team can download as CSV or Excel files. Online submissions are open: the forms send your answers directly to that spreadsheet.</p>
 <h2>Project team and contacts</h2>
 <ul>
 <li>Principal investigator: Dr. Tyler Wist, Agriculture and Agri-Food Canada, Saskatoon · <a href="mailto:Tyler.Wist@agr.gc.ca">Tyler.Wist@agr.gc.ca</a> · <a href="tel:+13062512592">306-251-2592</a></li>
@@ -404,7 +404,7 @@ fr: {
 <li><b>Enquête Midgebusters.</b> Les champs d’inscription des pièges et de saisie des relevés du tableur Midgebusters (nom du site, emplacement, opérateur, date d’installation, variété et refuge; date du relevé, nombre de cécidomyies, stade Zadoks, dénombrements sur les épis et dates des échantillons), avec les instructions de piégeage.</li>
 <li><b>Résultats Midgebusters.</b> La saison 2026 (96 pièges, 651 relevés, 59 174 cécidomyies du blé) sous forme de moyennes par piège pour la saison et par semaine, en hexagones de 50 km, avec la courbe de vol hebdomadaire et les captures selon le stade de la culture.</li>
 </ul>
-<p>Les soumissions sont conservées dans un tableur de projet privé que l’équipe IRIS peut télécharger en format CSV ou Excel. Les soumissions en ligne s’ouvriront dès que ce tableur sera relié; d’ici là, les formulaires peuvent être essayés, mais pas envoyés.</p>
+<p>Les soumissions sont conservées dans un tableur de projet privé que l’équipe IRIS peut télécharger en format CSV ou Excel. Les soumissions en ligne sont ouvertes : les formulaires envoient vos réponses directement dans ce tableur.</p>
 <h2>Équipe du projet et personnes-ressources</h2>
 <ul>
 <li>Chercheur principal : M. Tyler Wist, Agriculture et Agroalimentaire Canada, Saskatoon · <a href="mailto:Tyler.Wist@agr.gc.ca">Tyler.Wist@agr.gc.ca</a> · <a href="tel:+13062512592">306-251-2592</a></li>
