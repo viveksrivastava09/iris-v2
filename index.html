@@ -3,11 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>IRIS v2 – Insect establishment risk, spread and crop impact (prototype)</title>
-<meta name="description" content="Prototype v2: establishment risk (climate, host crops, degree-days), spread and crop-impact simulator, and 2027 evaluation tracker for 13 crop pests and 9 beneficial insects in the Canadian Prairies.">
+<title>IRIS v5 – Insect establishment risk, spread, crop impact and surveys (prototype)</title>
+<meta name="description" content="Prototype v5: establishment risk (climate, host crops, degree-days; best climate model per insect), spread and crop-impact simulator, 2027 evaluation tracker, and the IRIS field survey and Midgebusters wheat midge trap survey with their results, for 13 crop pests and 9 beneficial insects in the Canadian Prairies.">
 <!-- Prototype for review: keep it out of search engines until it is approved for public release. -->
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#2E6B34">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon_32.png">
+<link rel="apple-touch-icon" href="assets/logo_192.png">
 <link rel="stylesheet" href="assets/vendor/leaflet.css">
 <link rel="stylesheet" href="assets/styles.css">
 </head>
@@ -17,15 +19,17 @@
 <header class="site-header">
   <div class="wrap hdr">
     <div class="brand">
-      <svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#2E6B34"/><path d="M20 8c-5 6-5 18 0 24 5-6 5-18 0-24z" fill="#fff"/><path d="M9 15l8 4M31 15l-8 4M9 25l8-3M31 25l-8-3" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
-      <div><div class="name">IRIS <span class="v2">v2</span></div><div class="tag" data-i18n="tagline"></div></div>
+      <img class="mark" src="assets/logo_192.png" alt="" width="44" height="44">
+      <div><div class="name">IRIS <span class="v2">v5</span></div><div class="tag" data-i18n="tagline"></div></div>
     </div>
     <nav class="tabs" role="tablist" aria-label="Views">
       <button role="tab" id="tab-map" aria-selected="true" aria-controls="view-map" data-i18n="tabMap">Map</button>
+      <button role="tab" id="tab-farm" aria-selected="false" aria-controls="view-map" data-i18n="tabFarm">My farm</button>
       <button role="tab" id="tab-spread" aria-selected="false" aria-controls="view-map" data-i18n="tabSpread">Spread</button>
       <button role="tab" id="tab-compare" aria-selected="false" aria-controls="view-compare" data-i18n="tabCompare">Compare</button>
       <button role="tab" id="tab-eval" aria-selected="false" aria-controls="view-eval" data-i18n="tabEval">Evaluation</button>
       <button role="tab" id="tab-about" aria-selected="false" aria-controls="view-about" data-i18n="tabAbout">About</button>
+      <button role="tab" id="tab-surveys" class="svbtn" aria-selected="false" aria-controls="view-surveys" data-i18n="tabSurveys">Surveys</button>
     </nav>
     <button class="lang" id="langBtn" type="button" lang="fr">Français</button>
   </div>
@@ -57,6 +61,18 @@
         <h2 class="sp-h" data-i18n="spTitle"></h2>
         <p class="small" data-i18n="spIntro"></p>
         <div id="spBody"></div>
+      </div>
+      <div id="farmCtl" hidden>
+        <h2 class="sp-h" data-i18n="fmTitle"></h2>
+        <p class="small" data-i18n="fmIntro"></p>
+        <label class="lbl" for="fmSearch" data-i18n="fmFind"></label>
+        <input type="text" id="fmSearch" list="fmPlaces" autocomplete="off" spellcheck="false">
+        <datalist id="fmPlaces"></datalist>
+        <div class="btnrow"><button type="button" class="sec fm" id="fmGeo" data-i18n="fmGeo"></button><span id="fmMsg" class="small" role="status"></span></div>
+        <p class="small" data-i18n="fmPrivacy"></p>
+        <div class="lbl" data-i18n="fmGrow"></div>
+        <div id="fmCrops" class="crops"></div>
+        <div id="fmBody" aria-live="polite"></div>
       </div>
     </aside>
     <div class="mapwrap">
@@ -102,12 +118,23 @@
   <section id="view-about" role="tabpanel" aria-labelledby="tab-about" class="view" hidden>
     <div class="wrap narrow prose" id="aboutBody"></div>
   </section>
+
+  <section id="view-surveys" role="tabpanel" aria-labelledby="tab-surveys" class="view" hidden>
+    <div class="wrap narrow sv" id="svRoot"></div>
+  </section>
 </main>
 <div id="tip" class="tip" role="tooltip" hidden></div>
-<footer class="site-footer"><div class="wrap" id="footer"></div></footer>
+<footer class="site-footer"><div class="wrap"><div id="footContacts"></div><div id="footer"></div></div></footer>
+<div id="printReport" aria-hidden="true"></div>
 <script src="assets/vendor/leaflet.js"></script>
 <script src="assets/data.js"></script>
+<script src="assets/farm.js"></script>
+<script src="assets/knowledge.js"></script>
 <script src="assets/i18n.js"></script>
+<script src="assets/survey_config.js"></script>
+<script src="assets/midge2026.js"></script>
+<script src="assets/iris2026.js"></script>
+<script src="assets/surveys.js"></script>
 <script src="assets/app.js"></script>
 </body>
 </html>
