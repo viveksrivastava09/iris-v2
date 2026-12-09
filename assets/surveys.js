@@ -1,4 +1,4 @@
-/* IRIS v5 – Surveys: IRIS field survey and Midgebusters trap survey (forms and results), English and French.
+/* IRIS v6 (unchanged from v5) – Surveys: IRIS field survey and Midgebusters trap survey (forms and results), English and French.
  * Forms replicate the Survey123 XLSForm "IRIS Field Survey v3" and the Midgebusters 2026 MASTER sheet (trap-registration and count tabs).
  * Submissions go to a Google Apps Script web app (assets/survey_config.js; backend in SDM_v5/backend). Public results are
  * aggregate only: counts per category, per week and per 50 km hexagon. No names, e-mails, notes, site names or coordinates. */

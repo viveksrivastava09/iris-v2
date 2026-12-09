@@ -1,4 +1,4 @@
-/* IRIS v5 survey settings.
+/* IRIS v6 (unchanged from v5) survey settings.
  * endpoint: the Google Apps Script web-app URL (ends in /exec) that stores submissions. See SDM_v5/backend/SETUP.md.
  * While an endpoint is empty, that survey's form can be previewed but not sent, and live results are not shown.
  * Connected 2026-12-07 to the IRIS survey submissions Sheet (Apps Script web app, version 1).

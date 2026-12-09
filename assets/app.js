@@ -1,11 +1,11 @@
-/* IRIS v5 – application logic: establishment-risk map, spread & crop-impact simulator, comparison, 2027 evaluation tracker (EN/FR).
+/* IRIS v6 – application logic: establishment-risk map, spread & crop-impact simulator, comparison, 2027 evaluation tracker (EN/FR).
    The Surveys tab (IRIS field survey, Midgebusters) lives in surveys.js and is driven from selectTab/applyLang below. */
 (function () {
   "use strict";
   var D = window.IRIS_DATA, I = window.IRIS_I18N, IMG = window.IRIS_IMG || null, M = D.meta, G = D.grid;
   var K = window.IRIS_KNOW, F = window.IRIS_FARM, PRV = ["AB", "SK", "MB"];
   var PAL = { pest: ["#FED976", "#FD8D3C", "#BD0026"], beneficial: ["#C7E9C0", "#74C476", "#006D2C"] };
-  var EXCL = ["#C8C8C8", "#9EBCDA", "#D8C3A5"], HOSTPAL = ["#F6E8C3", "#DFC27D", "#BF812D", "#8C510A"];
+  var EXCL = ["#C8C8C8", "#9EBCDA", "#D8C3A5"], EXCLB = ["#7F7F7F", "#9EBCDA", "#D8C3A5"],HOSTPAL = ["#F6E8C3", "#DFC27D", "#BF812D", "#8C510A"];
   var ARR = ["#3F007D", "#5E3C99", "#807DBA", "#9E9AC8", "#C6C4E0"];
   var MAXJUMP = 40, STEPS = ["data", "preds", "bio", "host", "expert", "valid", "spread", "final"], STORE = "iris-v5-eval-2027";
   var qs = new URLSearchParams(location.search);
@@ -23,6 +23,14 @@
   var byCode = {}; D.taxa.forEach(function (t) { byCode[t.code] = t; });
   if (!byCode[S.code]) S.code = "OWBM";
   var T = function (k) { return I[S.lang][k]; };
+  // beneficial insects (2026-12-09): their map is biocontrol potential (documented presence x aphid prey), never "establishment risk";
+  // TB returns the beneficial wording (i18n benL) when the insect is a beneficial and such wording exists, else the normal text
+  var isBen = function (t) { return !!t && t.group === "beneficial"; };
+  var TB = function (t, k) { var b = I[S.lang].benL; return isBen(t) && b && b[k] !== undefined ? b[k] : I[S.lang][k]; };
+  var benHasR = function (t) { return isBen(t) && !!t.ben && PRV.some(function (p) { return t.ben.status[p] === "R"; }); };
+  // the IRIS pests the AAFC field guide names as this beneficial's prey (data.js ben.prey; 08e_ben_prey_guide.py)
+  var preyNames = function (t) { return t.ben.prey.map(function (c) { return tname(byCode[c]); }).join(", "); };
+  var benPreyTxt = function (t) { return fmt(TB(t, "preyTxt"), { list: preyNames(t), n: t.ben.prey.length }); };
   var $ = function (id) { return document.getElementById(id); };
   var loc = function () { return S.lang === "fr" ? "fr-CA" : "en-CA"; };
   var nf = function (x, d) { return Number(x).toLocaleString(loc(), { minimumFractionDigits: d, maximumFractionDigits: d }); };
@@ -85,11 +93,15 @@
       h += "</div>";
     }
     if (lay === "risk") {
-      h += "<b>" + esc(T("legRisk")) + "</b>";
-      for (i = 3; i >= 1; i--) h += '<div><i style="background:' + PAL[t.group][i - 1] + '"></i>' + esc(T("riskCls")[i]) + "</div>";
-      if (S.excl || S.mode !== "map") for (i = 0; i < 3; i++) { if (i === 1 && !t.v2.ddReq) continue; if (i === 2 && !t.v2.prey) continue; h += '<div><i style="background:' + EXCL[i] + ';opacity:.75"></i>' + esc(T("exclCls")[i]) + "</div>"; }
+      var rcl = TB(t, "riskCls"), xcl = TB(t, "exclCls");
+      h += "<b>" + esc(TB(t, "legRisk")) + "</b>";
+      for (i = 3; i >= 1; i--) h += '<div><i style="background:' + PAL[t.group][i - 1] + '"></i>' + esc(rcl[i]) + "</div>";
+      if (S.excl || S.mode !== "map") for (i = 0; i < 3; i++) {
+        if (isBen(t)) { if (i === 0 && !benHasR(t)) continue; }   // 1 = code 5: documented, prey at risk, no record within 50 km
+        else { if (i === 1 && !t.v2.ddReq) continue; if (i === 2 && !t.v2.prey) continue; }
+        h += '<div><i style="background:' + (isBen(t) ? EXCLB : EXCL)[i] + ';opacity:.75"></i>' + esc(xcl[i]) + "</div>"; }
     } else if (lay === "clim") {
-      h += "<b>" + esc(T("legClim")) + "</b>";
+      h += "<b>" + esc(isBen(t) ? TB(t, "hValid") : T("legClim")) + "</b>";
       for (i = 3; i >= 1; i--) h += '<div><i style="background:' + PAL[t.group][i - 1] + '"></i>' + esc(T("climCls")[i]) + "</div>";
       if (S.novel) h += '<div><i class="hatch"></i>' + esc(T("legNovel")) + "</div>";
     } else {
@@ -97,7 +109,7 @@
       for (i = 3; i >= 0; i--) h += '<div><i style="background:' + HOSTPAL[i] + '"></i>' + esc(T("hostCls")[i]) + "</div>";
     }
     if (lay !== "host") h += '<div class="sub">' + esc(T("legSub")[S.per]) + "</div>";
-    if (lay !== "clim") h += '<div class="sub">' + esc(T("legCanada")) + "</div>";
+    if (lay !== "clim") h += '<div class="sub">' + esc(lay === "risk" ? TB(t, "legCanada") : T("legCanada")) + "</div>";
     this._div.innerHTML = h;
   };
   legend.addTo(map);
@@ -109,12 +121,12 @@
     var h = "<b>" + esc(tname(t)) + "</b><br><span style=\"color:#555\">" + esc(T("popTitle")) + "</span><br>";
     var gc = u8(S.per === "fut" ? t.gf : t.gc)[k];
     if (gc === 255) { popup.setLatLng(e.latlng).setContent(h + esc(T("popNone"))).openOn(map); return; }
-    h += esc(T("popClim")) + ": <b>" + nf(gc / 100, 2) + "</b> (" + esc(T("climCls")[clsIndex(gc / 100, t)]) + ")<br>";
+    h += esc(isBen(t) ? TB(t, "hValid") : T("popClim")) + ": <b>" + nf(gc / 100, 2) + "</b> (" + esc(T("climCls")[clsIndex(gc / 100, t)]) + ")<br>";
     var rc = u8(S.per === "fut" ? t.v2.rf : t.v2.rc)[k];
     if (rc === 255) h += '<span style="color:#555">' + esc(T("popOutside")) + "</span>";
     else {
-      var lab = rc === 0 ? T("popNoRisk") : rc <= 3 ? T("riskCls")[rc] : T("exclCls")[rc - 4];
-      h += esc(T("popRisk")) + ": <b>" + esc(lab) + "</b><br>";
+      var lab = rc === 0 ? T("popNoRisk") : rc <= 3 ? TB(t, "riskCls")[rc] : rc === 7 ? TB(t, "popOut") : TB(t, "exclCls")[rc - 4];
+      h += esc(TB(t, "popRisk")) + ": <b>" + esc(lab) + "</b><br>";
       var hk = u16(M.hosts[t.v2.host].g)[k] / 10, area = kmx(Math.floor(k / G.w)) * KMY;
       h += esc(T("popHost")) + " (" + esc(hostName(t.v2.host)) + "): <b>" + nf(hk, hk < 10 ? 1 : 0) + " km²</b> (" + nf(100 * hk / area, 1) + " %)<br>";
       if (t.v2.ddReq) { var dd = M.dd[t.v2.ddtag], v = u16(S.per === "fut" ? dd.f : dd.c)[k];
@@ -165,9 +177,10 @@
     return S.lang === "fr" ? s : "in " + s;
   }
   function prConf(t) {         // rule documented in About and in knowledge.js ("rule")
+    if (isBen(t)) { var wk = (t.ben && t.ben.weak) || []; return { c: t.conf, why: wk.length ? [{ k: "weak", p: wk }] : [] }; }   // biocontrol-potential map rating (t08b)
     var R = K.rule, st = K.status[t.code], n = t.prN || 0, why = [];
     if (n < R.lowRecords) why.push({ k: "few", n: n });
-    if (t.prFail) why.push({ k: "prFail" });
+    if (t.prFail) why.push({ k: "prFail", n: n, cap: t.prCap });
     PRV.forEach(function (p) { var v = F.pctProv[t.code][p][0]; if ((st[p] === "P" || st[p] === "S") && v < R.minPct) why.push({ k: "missed", p: p, v: v }); });
     if (why.length) return { c: "Low", why: why };
     if (t.conf === "High" && n < R.capRecords) return { c: "Moderate", why: [{ k: "capped", n: R.capRecords }] };
@@ -176,13 +189,15 @@
   function prWhyText(w) {
     var L2 = I[S.lang];
     if (w.k === "few") return w.n === 0 ? L2.pcWhy.none : fmt(L2.pcWhy.few, { n: w.n });
-    if (w.k === "prFail") return L2.pcWhy.prFail;
+    if (w.k === "prFail") return fmt(L2.pcWhy.prFail, { p: pctTxt(w.cap), n: w.n });
     if (w.k === "missed") return fmt(L2.pcWhy.missed, { inprov: inProv([w.p]), p: pctTxt(w.v) });
+    if (w.k === "weak") return fmt(L2.benL.pcWhy.weak, { inprov: inProv(w.p) });
     return fmt(L2.pcWhy.capped, { n: w.n });
   }
+  function pcWhyAll(t, pc) { var L2 = I[S.lang]; return pc.why.length ? pc.why.map(prWhyText).join("; ") : isBen(t) ? L2.benL.pcWhy.ok : L2.pcWhy.ok; }
   // share in percent: one decimal below 10, "<0.1" for tiny non-zero shares
   function pctTxt(v) { return fmt(I[S.lang].pct, { p: v > 0 && v < 0.05 ? "<" + nf(0.1, 1) : nf(v, v > 0 && v < 10 ? 1 : 0) }); }
-  function underProv(t) { var st = K.status[t.code]; return PRV.filter(function (p) { return (st[p] === "P" || st[p] === "S") && F.pctProv[t.code][p][0] < K.rule.minPct; }); }
+  function underProv(t) { if (isBen(t)) return []; var st = K.status[t.code]; return PRV.filter(function (p) { return (st[p] === "P" || st[p] === "S") && F.pctProv[t.code][p][0] < K.rule.minPct; }); }
   function srcLink(key) { var s = K.src[key]; return '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(S.lang === "fr" ? s.fr : s.en) + "</a>" + esc(I[S.lang].extLang); }
   function refLink(key) { var r = M.refs[key]; return r ? '<a href="' + esc(r.url) + '" target="_blank" rel="noopener" title="' + esc(r.txt) + '">' + esc(r.short) + "</a>" : ""; }
   function statusText(t, p) { var L2 = I[S.lang], s = K.status[t.code][p] || "X"; return fmt(L2.known[s], { inprov: inProv([p]), prov: L2.provName[p] }); }
@@ -196,13 +211,13 @@
   function linksHTML(t) { var ks = K.links[t.code] || []; return ks.length ? '<ul class="lk">' + ks.map(function (k) { return "<li>" + srcLink(k) + "</li>"; }).join("") + "</ul>" : ""; }
   function prairieHTML(t) {
     var L2 = I[S.lang], st = K.status[t.code], pc = prConf(t), up = underProv(t), h = "<h3>" + esc(L2.hPrairie) + "</h3>";
-    h += '<table class="m"><tr><th></th><th></th><th class="n">' + esc(L2.pctZoneProv) + "</th></tr>";
+    h += '<table class="m"><tr><th></th><th></th><th class="n">' + esc(TB(t, "pctZoneProv")) + "</th></tr>";
     PRV.forEach(function (p) { h += "<tr><td>" + esc(L2.provName[p]) + "</td><td>" + esc(statusText(t, p)) + '</td><td class="n">' + esc(pctTxt(F.pctProv[t.code][p][0])) + "</td></tr>"; });
     h += "</table>";
     if (up.length) h += '<div class="note warn">' + esc(fmt(L2.underNote, { inprov: inProv(up) })) + "</div>";
     if (st[S.lang]) h += '<p class="small" style="margin:4px 0">' + esc(st[S.lang]) + "</p>";
     if (st.src.length) h += '<p class="small" style="margin:4px 0">' + esc(L2.srcLabel) + st.src.map(srcLink).join("; ") + "</p>";
-    h += '<p class="small" style="margin:4px 0"><b>' + esc(L2.pc[pc.c]) + "</b>: " + esc(pc.why.length ? pc.why.map(prWhyText).join("; ") : L2.pcWhy.ok) + "</p>";
+    h += '<p class="small" style="margin:4px 0"><b>' + esc(L2.pc[pc.c]) + "</b>: " + esc(pcWhyAll(t, pc)) + "</p>";
     h += "<h3>" + esc(L2.hLinks) + "</h3>" + linksHTML(t) + reportHTML(t);
     return h;
   }
@@ -215,16 +230,34 @@
     return esc(s) + (r ? ' · <a href="' + esc(r.url) + '" target="_blank" rel="noopener" title="' + esc(r.txt) + '">' + esc(shortRef(r)) + "</a>" : "");
   }
   function shortRef(r) { return r.short; }
-  // v4 model choice: Prairie skill of the v1 model and of the v3 refit on independent Prairie records (06_select_v4.R)
-  function sgn(v) { return (v > 0 ? "+" : v < 0 ? "\u2212" : "") + nf(Math.abs(v), 1); }
-  function selText(t) {
-    var L2 = I[S.lang], s = t.sel;
-    var a = fmt(L2.selV1, { c: nf(s.c1, 1), n: nf(s.n1, 0), ev: L2.evName[s.e1], z: nf(s.z1, 1), k: sgn(s.k1) });
-    var b = fmt(L2.selV3, { c: nf(s.c3, 1), n: nf(s.n3, 0), ev: L2.evName[s.e3], area: L2.areaName[s.e3], z: nf(s.z3, 1), k: sgn(s.k3) });
-    return a + " " + b + " " + L2.selEnd[s.tie ? "tie" : s.ch] + " " + L2.selDef;
+  /* v6 model rows (PROTOCOL R1-R10): ensemble fit, held-out skill by algorithm, predictors, R9 checks; for a published map (R10) its citation
+     and why the v6 model was not used. Pass/fail marks are words, never colour alone. */
+  function okTxt(v) { var L2 = I[S.lang]; return v === true || v === "True" ? L2.r9ok : v === false || v === "False" ? L2.r9fail : L2.r9na; }
+  function v6Rows(t) {
+    var L2 = I[S.lang], m = t.v6, r = m.r9, h = "", row = function (k, v, n) { return "<tr><td>" + esc(k) + "</td><td" + (n ? ' class="n"' : "") + ">" + v + "</td></tr>"; };
+    if (t.ver === "pub") {
+      h += row(L2.verRow, esc(fmt(L2.verPub, { cite: m.pub.cite })));
+      h += row(L2.pubMethodRow, esc(m.pub.method));
+      h += row(L2.pubFutRow, esc(m.pub.fut));
+      h += row(L2.pubWhyRow, esc(fmt(L2.pubWhy, { z: nf(m.pub.own.zone, 0), k: m.pub.own.kappa == null ? "–" : nf(m.pub.own.kappa, 2) })));
+    } else {
+      if (isBen(t) && m.modelConf) h += row(L2.thConf, esc(L2.confShort[m.modelConf]));   // climate model kept for reference; not the map
+      h += row(L2.verRow, esc(fmt(L2.verV6, { n: nf(m.nmod, 0), rule: L2.ruleName[m.rule] })));
+      h += row(L2.ensRow, esc(fmt(L2.ensTxt, { tss: nf(t.tss, 2), auc: nf(t.auc, 2), cbi: nf(t.cbi, 2) })));
+      if (m.ho) h += row(L2.hoV6Row, esc(["GLM", "GAM", "MAXNET", "GBM", "RF"].filter(function (a) { return m.ho[a] != null; }).map(function (a) { return L2.algV6[a] + " " + nf(m.ho[a], 2); }).join(" · ")));
+      if (m.r6fail) h += row(L2.r6Row, esc(L2.r6Fail));
+      var vs = (t.vars || []).slice().sort(function (a, b) { return (t.imp[b] || 0) - (t.imp[a] || 0); });
+      h += row(L2.predRow, esc(vs.map(function (v) { return (L2.varName[v] || v) + (t.imp[v] != null ? " " + nf(t.imp[v], 0) + " %" : ""); }).join(", ")));
+    }
+    h += row(L2.recRow, nf(t.n, 0) + " (" + nf(t.nNA, 0) + ")", true);
+    h += row(L2.r9Row, esc([
+      !r.n ? L2.r9Anone : fmt(L2.r9A, { ok: okTxt(r.A), c: r.cap == null ? "–" : nf(r.cap, 0), n: nf(r.n, 0) }),
+      fmt(L2.r9B, { ok: okTxt(r.B) }),
+      r.C == null || r.C === "" ? null : fmt(L2.r9C, { ok: okTxt(r.C), k: r.kappa == null ? "–" : nf(r.kappa, 2) }),
+      r.D == null ? null : fmt(L2.r9D, { ok: r.D >= 75 ? L2.r9ok : L2.r9fail, d: nf(r.D, 0), n: r.Dn == null ? "–" : nf(r.Dn, 0), src: (L2.r9Dsrc && L2.r9Dsrc[r.Dsrc]) || r.Dsrc || "" })
+    ].filter(Boolean).join(" ")));
+    return h;
   }
-  // ensemble members with non-zero weight, largest first, e.g. "random forest 31 %, neural network 24 %, …" (v3 refits)
-  function algW(t) { var L2 = I[S.lang]; return Object.keys(t.w).filter(function (a) { return t.w[a] > 0; }).sort(function (a, b) { return t.w[b] - t.w[a]; }).map(function (a) { return L2.algName[a] + " " + nf(100 * t.w[a], 0) + " %"; }).join(", "); }
   function spreadText(t) {
     if (t.v2.migrant || t.group === "beneficial") return esc(T("spreadNA"));
     if (t.v2.spread) { var r = M.refs[t.v2.spreadSrc]; return esc(fmt(T("spreadPub"), { r: t.v2.spread })) + (r ? ' · <a href="' + esc(r.url) + '" target="_blank" rel="noopener" title="' + esc(r.txt) + '">' + esc(shortRef(r)) + "</a>" : ""); }
@@ -235,32 +268,37 @@
     h += "<h2>" + esc(tname(t)) + "</h2><p class=\"sci\">" + esc(t.sci) + "</p>";
     h += '<div class="badges"><span class="badge ' + (t.group === "pest" ? "b-pest" : "b-ben") + '">' + esc(t.group === "pest" ? L2.pest : L2.ben) + "</span>";
     if (v.migrant) h += '<span class="badge b-mig">' + esc(L2.migrant) + "</span>";
-    var pc = prConf(t);
-    h += '<span class="badge b-' + t.conf + '">' + esc(L2.conf[t.conf]) + "</span>";
-    h += '<span class="badge b-' + pc.c + '" title="' + esc(pc.why.length ? pc.why.map(prWhyText).join("; ") : L2.pcWhy.ok) + '">' + esc(L2.pc[pc.c]) + "</span></div>";
-    h += '<div class="kpis"><div class="kpi"><div class="v">' + nf(fut ? v.pctAgzF : v.pctAgz, 0) + ' %</div><div class="l">' + esc(fut ? L2.kRiskF : L2.kRisk) + '</div><div class="s">' + esc(fmt(L2.kClim, { p: nf(fut ? t.pctFut : t.pctCur, 0) })) + "</div></div>";
+    var pc = prConf(t), ben = isBen(t);
+    if (ben) h += '<span class="badge b-' + t.conf + '" title="' + esc(pcWhyAll(t, pc)) + '">' + esc(L2.benL.conf[t.conf]) + "</span></div>";   // one rating: the biocontrol-potential map
+    else {
+      h += '<span class="badge b-' + t.conf + '">' + esc(L2.conf[t.conf]) + "</span>";
+      h += '<span class="badge b-' + pc.c + '" title="' + esc(pcWhyAll(t, pc)) + '">' + esc(L2.pc[pc.c]) + "</span></div>";
+    }
+    h += '<div class="kpis"><div class="kpi"><div class="v">' + nf(fut ? v.pctAgzF : v.pctAgz, 0) + ' %</div><div class="l">' + esc(fut ? TB(t, "kRiskF") : TB(t, "kRisk")) + '</div><div class="s">' + esc(fmt(TB(t, "kClim"), { p: nf(fut ? t.pctFut : t.pctCur, 0) })) + "</div></div>";
     var hk = fut ? v.hostRiskF : v.hostRisk;
-    h += '<div class="kpi"><div class="v">' + nf(thHa(hk) / 1000, 2) + " " + esc(L2.mHa) + '</div><div class="l">' + esc(fut ? L2.kHostF : L2.kHost) + '</div><div class="s">' + nf(mAc(hk), 2) + " " + esc(L2.mAc) + " · " + nf(100 * hk / Math.max(1, v.hostKm2), 0) + " %</div></div></div>";
+    h += '<div class="kpi"><div class="v">' + nf(thHa(hk) / 1000, 2) + " " + esc(L2.mHa) + '</div><div class="l">' + esc(fut ? TB(t, "kHostF") : TB(t, "kHost")) + '</div><div class="s">' + nf(mAc(hk), 2) + " " + esc(L2.mAc) + " · " + nf(100 * hk / Math.max(1, v.hostKm2), 0) + " %</div></div></div>";
     if (v.migrant) h += '<div class="note sp">' + esc(L2.migrantNote) + "</div>";
     if (L2.caveat[t.code]) h += '<div class="note warn">' + esc(L2.caveat[t.code]) + "</div>";
     h += prairieHTML(t);
-    h += "<h3>" + esc(L2.hWhat) + "</h3><p class=\"small\" style=\"margin:2px 0\">" + esc(fmt(L2.climVsRisk, { a: nf(v.climKm2, 0), b: nf(v.riskKm2, 0) })) + " " +
-      esc(fmt(L2.removed, { nohost: nf(v.noHostKm2, 0), cool: nf(v.coolKm2, 0), prey: v.prey ? fmt(L2.removedPrey, { p: nf(v.noPreyKm2, 0) }) : "" })) + "</p>";
+    if (ben) {
+      var docP = PRV.filter(function (p) { return t.ben.status[p] === "P"; });
+      h += "<h3>" + esc(TB(t, "hWhat")) + "</h3><p class=\"small\" style=\"margin:2px 0\">" + esc(fmt(L2.benL.what, { inprov: inProv(docP), b: nf(v.riskKm2, 0), p: nf(v.pctAgz, 1), q: nf(t.ben.pctNoRec, 1), km: t.ben.recKm,
+        n: nf(t.ben.nrec.AB + t.ben.nrec.SK + t.ben.nrec.MB, 0), ab: nf(t.ben.nrec.AB, 0), sk: nf(t.ben.nrec.SK, 0), mb: nf(t.ben.nrec.MB, 0) }) + (benHasR(t) ? L2.benL.whatR : "")) + "</p>";
+    } else
+      h += "<h3>" + esc(L2.hWhat) + "</h3><p class=\"small\" style=\"margin:2px 0\">" + esc(fmt(L2.climVsRisk, { a: nf(v.climKm2, 0), b: nf(v.riskKm2, 0) })) + " " +
+        esc(fmt(L2.removed, { nohost: nf(v.noHostKm2, 0), cool: nf(v.coolKm2, 0), prey: v.prey ? fmt(L2.removedPrey, { p: nf(v.noPreyKm2, 0) }) : "" })) + "</p>";
     h += "<h3>" + esc(L2.hBio) + "</h3><table class=\"m\">";
-    h += "<tr><td>" + esc(L2.hostRow) + "</td><td>" + esc(hostName(v.host)) + "</td></tr>";
-    h += "<tr><td>" + esc(L2.ddRow) + "</td><td>" + ddText(t) + "</td></tr>";
-    if (v.prey) h += "<tr><td>" + esc(L2.preyRow) + "</td><td>" + esc(L2.preyTxt) + "</td></tr>";
+    if (!ben) {
+      h += "<tr><td>" + esc(L2.hostRow) + "</td><td>" + esc(hostName(v.host)) + "</td></tr>";
+      h += "<tr><td>" + esc(L2.ddRow) + "</td><td>" + ddText(t) + "</td></tr>";
+    }
+    if (v.prey) h += "<tr><td>" + esc(L2.preyRow) + "</td><td>" + esc(ben ? benPreyTxt(t) : TB(t, "preyTxt")) + "</td></tr>";
     h += "<tr><td>" + esc(L2.spreadRow) + "</td><td>" + spreadText(t) + "</td></tr></table>";
-    h += "<h3>" + esc(L2.hValid) + "</h3><table class=\"m\">";
-    h += "<tr><td>" + esc(L2.aucRow) + '</td><td class="n">' + nf(t.auc, 2) + "</td></tr><tr><td>" + esc(L2.cbiRow) + '</td><td class="n">' + nf(t.cbi, 2) + "</td></tr>";
-    h += "<tr><td>" + esc(L2.recRow) + '</td><td class="n">' + nf(t.n, 0) + " (" + nf(t.nNA, 0) + ")</td></tr>";
-    h += "<tr><td>" + esc(L2.verRow) + "</td><td>" + esc(t.ver === "v3" ? fmt(L2.verV3, { km: nf(t.mkm, 0), w: algW(t) }) : t.sel ? L2.verV1kept : L2.verV1) + "</td></tr>";
-    if (t.ver === "v3") h += "<tr><td>" + esc(L2.hoRow) + "</td><td>" + esc(t.ho ? fmt(L2.hoTxt, { auc: nf(t.ho.auc, 2), cap: nf(t.ho.cap, 0), n: nf(t.ho.n, 0) }) : L2.hoNone) + "</td></tr>";
-    if (t.ver === "v3") h += "<tr><td>" + esc(L2.ptRow) + "</td><td>" + esc(t.pt ? fmt(L2.ptTxt, { cap: nf(t.pt.cap, 0), n: nf(t.pt.n, 0), np: nf(t.pt.np, 0), bg: nf(t.pt.bg, 0) }) : L2.ptNone) + "</td></tr>";
-    if (t.sel) h += "<tr><td>" + esc(L2.selRow) + "</td><td>" + esc(selText(t)) + "</td></tr>";
-    h += "</table>";
-    h += '<div class="note">' + esc(L2.general) + "</div>";
+    h += "<h3>" + esc(TB(t, "hValid")) + "</h3><table class=\"m\">";
+    h += v6Rows(t) + "</table>";
+    h += '<div class="note">' + esc(TB(t, "general")) + "</div>";
     $("card").innerHTML = h;
+    var lb = document.querySelector('#laySeg [data-lay="risk"]'); if (lb) lb.textContent = TB(t, "layRisk");   // "Biocontrol potential" for beneficials
   }
 
   /* ---------- spread & crop impact ---------- */
@@ -460,7 +498,7 @@
     var tb = "<table><thead><tr><th>" + [L2.thInsect, L2.thGroup, L2.thClim, L2.thRisk, L2.thRiskF, L2.thHost, L2.thConf, L2.thPrConf].map(esc).join("</th><th>") + "</th></tr></thead><tbody>";
     D.taxa.forEach(function (t) {
       tb += "<tr><td>" + esc(tname(t)) + " <i>(" + esc(t.sci) + ")</i></td><td>" + esc(t.group === "pest" ? L2.pest : L2.ben) + '</td><td class="n">' + nf(t.pctCur, 1) + '</td><td class="n">' + nf(t.v2.pctAgz, 1) +
-        '</td><td class="n">' + nf(t.v2.pctAgzF, 1) + '</td><td class="n">' + nf(thHa(t.v2.hostRisk), 0) + "</td><td>" + esc(L2.confShort[t.conf]) + "</td><td>" + esc(L2.pcShort[prConf(t).c]) + "</td></tr>";
+        '</td><td class="n">' + nf(t.v2.pctAgzF, 1) + '</td><td class="n">' + nf(thHa(t.v2.hostRisk), 0) + "</td><td>" + esc(L2.confShort[isBen(t) && t.v6.modelConf ? t.v6.modelConf : t.conf]) + "</td><td>" + esc(L2.pcShort[prConf(t).c]) + "</td></tr>";
     });
     $("cmpTable").innerHTML = tb + "</tbody></table>";
   }
@@ -469,12 +507,21 @@
   function monthOf(code) { var s = I.en.sched; for (var i = 0; i < s.length; i++) if (s[i][0].split(",").indexOf(code) >= 0) return i; return 11; }
   function auto(t, step) {
     var v = t.v2, w = [];
+    if (isBen(t)) {   // beneficial map = documented presence x aphid prey (2026-12-09): the climate-model steps do not apply to the map
+      var wk = t.ben && t.ben.weak && t.ben.weak.length;
+      if (step === "data") return wk ? ["attn", ["benWeak"]] : ["todo", ["none"]];
+      if (step === "preds") return ["na", ["benDoc"]];
+      if (step === "valid") return wk ? ["attn", ["benDoc", "benWeak"]] : ["prog", ["benDoc"]];
+    }
     switch (step) {
       case "data": if (t.conf === "Low") w.push("lowConf"); if (t.prFail) w.push("prFail"); if (t.nNA < 30) w.push("fewNA"); return [w.length ? "attn" : "todo", w.length ? w : ["none"]];
-      case "preds": if (t.ver === "v3") return t.novelFut >= 5 ? ["attn", ["v3preds", "novel"]] : ["prog", ["v3preds"]]; if (t.sel) return t.novelFut >= 5 ? ["attn", ["v4kept", "novel"]] : ["prog", ["v4kept"]]; return t.novelFut >= 5 ? ["attn", ["novel"]] : ["todo", ["none"]];
+      case "preds": if (t.ver === "pub") return ["attn", ["pubPreds"]]; return t.novelFut >= 5 ? ["attn", ["v6preds", "novel"]] : ["prog", ["v6preds"]];
       case "bio": return v.ddReq ? ["prog", ["ddDone"]] : ["todo", ["ddTodo"]];
       case "host": return ["prog", ["hostDraft"]];
-      case "valid": if (t.code === "OWBM") return ["prog", ["midge"]]; if (t.ver === "v3") { if (t.pt && t.pt.cap < 50) return ["attn", ["v3ptFail"]]; if (t.ho && t.ho.cap < 50) return ["attn", ["v3hoFail"]]; if (t.ho || t.pt) return ["prog", ["v3ho"]]; } if (t.sel) return t.sel.k1 > 0 ? ["prog", ["selOk"]] : ["attn", ["selNone"]]; return ["todo", ["none"]];
+      case "valid": var r9 = t.v6.r9, f = function (x) { return x === false || x === "False"; };
+        if (t.ver === "pub") w.push("pubMap"); if (t.v6.r6fail) w.push("r6fail"); if (f(r9.A)) w.push("r9A"); if (f(r9.B)) w.push("r9B"); if (f(r9.C)) w.push("r9C");
+        if (r9.D != null) w.push(r9.D >= 75 ? "midgeOk" : "midgeFail");
+        return w.length && !(w.length === 1 && w[0] === "midgeOk") ? ["attn", w] : ["prog", w.length ? w : ["r9ok"]];
       case "spread": if (t.group !== "pest") return ["na", ["benef"]]; if (v.migrant) return ["na", ["migr"]]; return v.spread ? ["prog", ["pubRate"]] : ["todo", ["noRate"]];
       default: return ["todo", ["none"]];
     }
@@ -513,7 +560,7 @@
     Array.prototype.forEach.call(document.querySelectorAll("#evTable textarea"), function (ta) {
       ta.addEventListener("change", function () { var e2 = loadEv(), c = ta.getAttribute("data-code"); e2.items[c] = e2.items[c] || {}; e2.items[c].notes = ta.value; saveEv(e2); }); });
     h = "<table><thead><tr><th>" + [L2.thInsect, L2.evThHost, L2.evThDD, L2.evThSpread, L2.evThMig].map(esc).join("</th><th>") + "</th></tr></thead><tbody>";
-    D.taxa.forEach(function (t) { h += "<tr><td>" + esc(tname(t)) + " <i>(" + esc(t.sci) + ")</i></td><td>" + esc(hostName(t.v2.host)) + (t.v2.prey ? " + " + esc(L2.preyTxt) : "") + "</td><td>" + ddText(t) + "</td><td>" + spreadText(t) + "</td><td>" + (t.v2.migrant ? "✓" : "") + "</td></tr>"; });
+    D.taxa.forEach(function (t) { h += "<tr><td>" + esc(tname(t)) + " <i>(" + esc(t.sci) + ")</i></td><td>" + (isBen(t) ? esc(benPreyTxt(t)) : esc(hostName(t.v2.host))) + "</td><td>" + ddText(t) + "</td><td>" + spreadText(t) + "</td><td>" + (t.v2.migrant ? "✓" : "") + "</td></tr>"; });
     $("evParamsT").innerHTML = h + "</tbody></table>";
   }
   function download(name, text, type) { var a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: type })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
@@ -521,12 +568,12 @@
     var ev = loadEv(), q = function (s) { return '"' + String(s).replace(/"/g, '""') + '"'; };
     var rows = [["code", "species_en", "species_fr", "month_2027"].concat(STEPS).concat(["notes"]).join(",")];
     ordered().forEach(function (t) { rows.push([t.code, q(t.en), q(t.fr), I.en.months[monthOf(t.code)]].concat(STEPS.map(function (st) { return eff(ev, t, st); })).concat([q((ev.items[t.code] && ev.items[t.code].notes) || "")]).join(",")); });
-    download("IRIS_v5_evaluation_2027.csv", "﻿" + rows.join("\r\n"), "text/csv;charset=utf-8");
+    download("IRIS_v6_evaluation_2027.csv", "﻿" + rows.join("\r\n"), "text/csv;charset=utf-8");
   });
   $("evJson").addEventListener("click", function () {
-    var ev = loadEv(), out = { tool: "IRIS v5", kind: "evaluation-2027", exported: new Date().toISOString(), statusCodes: Object.keys(I.en.st), steps: STEPS, items: {} };
+    var ev = loadEv(), out = { tool: "IRIS v6", kind: "evaluation-2027", exported: new Date().toISOString(), statusCodes: Object.keys(I.en.st), steps: STEPS, items: {} };
     D.taxa.forEach(function (t) { var o = {}; STEPS.forEach(function (st) { o[st] = eff(ev, t, st); }); o.notes = (ev.items[t.code] && ev.items[t.code].notes) || ""; out.items[t.code] = o; });
-    download("IRIS_v5_evaluation_2027.json", JSON.stringify(out, null, 2), "application/json");
+    download("IRIS_v6_evaluation_2027.json", JSON.stringify(out, null, 2), "application/json");
   });
   $("evFile").addEventListener("change", function (e) {
     var f = e.target.files[0]; if (!f) return; var rd = new FileReader();
@@ -590,28 +637,28 @@
       if (fly) map.fitBounds(poly.getBounds(), { maxZoom: 9, padding: [30, 30] });
     }
   }
-  function codeText(c) { var L2 = I[S.lang]; return (c === undefined || c === null || c < 0 || c === 255) ? L2.fmNoData : (L2.rsn[c] || L2.fmNoData); }
+  function codeText(c, t) { var L2 = I[S.lang], r = TB(t, "rsn"); return (c === undefined || c === null || c < 0 || c === 255) ? L2.fmNoData : (r[c] || L2.fmNoData); }
   function rowPt(t, k, prov) {
-    var L2 = I[S.lang], rc = u8(t.v2.rc)[k], rf = u8(t.v2.rf)[k], st = prov ? K.status[t.code][prov] : "";
-    var risk = rc >= 1 && rc <= 3, poss = !risk && (st === "P" || st === "S") && (rc === 0 || rc === 5);
+    var L2 = I[S.lang], rc = u8(t.v2.rc)[k], rf = u8(t.v2.rf)[k], st = prov ? K.status[t.code][prov] : "", rcl = TB(t, "riskCls");
+    var risk = rc >= 1 && rc <= 3, poss = !isBen(t) && !risk && (st === "P" || st === "S") && (rc === 0 || rc === 5);
     var hk = u16(M.hosts[t.v2.host].g)[k] / 10, sh = 100 * hk / (kmx(Math.floor(k / G.w)) * KMY);
     var o = { t: t, lvl: risk ? rc : poss ? 0.5 : 0, cls: risk ? "r" + rc : poss ? "poss" : "none", poss: poss,
-      now: risk ? L2.riskCls[rc] : poss ? fmt(L2.fmPossible, { inprov: inProv([prov]) }) : codeText(rc),
-      fut: rf >= 1 && rf <= 3 ? L2.riskCls[rf] : codeText(rf),
+      now: risk ? rcl[rc] : poss ? fmt(L2.fmPossible, { inprov: inProv([prov]) }) : codeText(rc, t),
+      fut: rf >= 1 && rf <= 3 ? rcl[rf] : codeText(rf, t),
       host: fmt(L2.fmHost, { host: hostName(t.v2.host), p: nf(sh, sh > 0 && sh < 10 ? 1 : 0), where: L2.fmWhereCell }) };
     o.nowS = poss ? L2.prPoss : o.now; o.futS = o.fut;   // compact forms for the printed table
     return o;
   }
   function rowMuni(t, m) {
     var L2 = I[S.lang], r = m.r[t.code], why = m.why[t.code], st = K.status[t.code][m.p];
-    var poss = r[0] === 0 && (st === "P" || st === "S") && (why === 0 || why === 5);
-    var share = function (pc, ph) { return fmt(L2.fmAtRisk, { p: pc }) + (ph > 0 ? " (" + fmt(L2.fmHM, { q: ph }) + ")" : ""); };
+    var poss = !isBen(t) && r[0] === 0 && (st === "P" || st === "S") && (why === 0 || why === 5);
+    var share = function (pc, ph) { return fmt(TB(t, "fmAtRisk"), { p: pc }) + (ph > 0 ? " (" + fmt(TB(t, "fmHM"), { q: ph }) + ")" : ""); };
     var hs = m.h[t.v2.host];
     var shareS = function (pc, ph) { return fmt(L2.pct, { p: pc }) + (ph > 0 ? " (" + fmt(L2.pct, { p: ph }) + ")" : ""); };
     return { t: t, lvl: r[0] > 0 ? 1 + r[0] / 100 + r[1] / 1e4 : poss ? 0.5 : 0, cls: r[0] > 0 ? "pa" : poss ? "poss" : "none", poss: poss,
-      now: r[0] > 0 ? share(r[0], r[1]) : poss ? fmt(L2.fmPossible, { inprov: inProv([m.p]) }) : codeText(why),
+      now: r[0] > 0 ? share(r[0], r[1]) : poss ? fmt(L2.fmPossible, { inprov: inProv([m.p]) }) : codeText(why, t),
       fut: share(r[2], r[3]),
-      nowS: r[0] > 0 ? shareS(r[0], r[1]) : poss ? L2.prPoss : codeText(why), futS: shareS(r[2], r[3]),
+      nowS: r[0] > 0 ? shareS(r[0], r[1]) : poss ? L2.prPoss : codeText(why, t), futS: shareS(r[2], r[3]),
       host: fmt(L2.fmHost, { host: hostName(t.v2.host), p: nf(hs, hs > 0 && hs < 10 ? 1 : 0), where: L2.fmWhereMuni }) };
   }
   function farmInfo() {
@@ -655,7 +702,7 @@
     if (r.poss) h += '<div class="note warn">' + esc(fmt(L2.fmPossibleX, { inprov: inProv([prov]) })) + "</div>";
     if (st[S.lang]) h += '<p class="small">' + esc(st[S.lang]) + "</p>";
     if (st.src.length) h += '<p class="small">' + esc(L2.srcLabel) + st.src.map(srcLink).join("; ") + "</p>";
-    h += '<p class="small"><b>' + esc(L2.pc[pc.c]) + "</b>: " + esc(pc.why.length ? pc.why.map(prWhyText).join("; ") : L2.pcWhy.ok) + "</p>";
+    h += '<p class="small"><b>' + esc(L2.pc[pc.c]) + "</b>: " + esc(pcWhyAll(t, pc)) + "</p>";
     if (L2.caveat[t.code]) h += '<p class="small">' + esc(L2.caveat[t.code]) + "</p>";
     h += '<div class="small"><b>' + esc(L2.hLinks) + "</b>" + linksHTML(t) + "</div>" + reportHTML(t) + "</details></div>";
     return h;
@@ -758,7 +805,7 @@
     document.documentElement.lang = S.lang;
     Array.prototype.forEach.call(document.querySelectorAll("[data-i18n]"), function (el) { var v = T(el.getAttribute("data-i18n")); if (typeof v === "string") el.textContent = v; });
     $("langBtn").textContent = S.lang === "fr" ? "English" : "Français"; $("langBtn").lang = S.lang === "fr" ? "en" : "fr";
-    document.title = S.lang === "fr" ? "IRIS v5 – Risque d’établissement, propagation, cultures touchées et enquêtes (prototype)" : "IRIS v5 – Insect establishment risk, spread, crop impact and surveys (prototype)";
+    document.title = S.lang === "fr" ? "IRIS v6 – Risque d’établissement, propagation, cultures touchées et enquêtes (prototype)" : "IRIS v6 – Insect establishment risk, spread, crop impact and surveys (prototype)";
     $("aboutBody").innerHTML = T("about"); $("footer").textContent = T("footer"); $("footContacts").innerHTML = T("contacts");
     if (window.IRIS_SURVEYS) window.IRIS_SURVEYS.setLang(S.lang);
     var rl = "<ul>"; Object.keys(M.refs).forEach(function (k) { var r = M.refs[k]; rl += '<li>' + esc(r.txt) + ' <a href="' + esc(r.url) + '" target="_blank" rel="noopener">' + esc(r.url) + "</a></li>"; });
