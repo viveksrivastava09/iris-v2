@@ -1,4 +1,4 @@
-/* IRIS v6 – application logic: establishment-risk map, spread & crop-impact simulator, comparison, 2027 evaluation tracker (EN/FR).
+/* IRIS v7 – application logic: establishment-risk map, spread & crop-impact simulator, comparison, 2027 evaluation tracker (EN/FR).
    The Surveys tab (IRIS field survey, Midgebusters) lives in surveys.js and is driven from selectTab/applyLang below. */
 (function () {
   "use strict";
@@ -12,7 +12,7 @@
   var S = {
     lang: qs.get("lang") === "fr" ? "fr" : "en", code: (qs.get("sp") || "").toUpperCase(),
     lay: ["risk", "clim", "host"].indexOf(qs.get("lay")) >= 0 ? qs.get("lay") : "risk",
-    per: qs.get("per") === "fut" ? "fut" : "cur", opacity: 0.85, excl: true, novel: true, mode: "map",
+    per: ["cur", "fut", "hi"].indexOf(qs.get("per")) >= 0 ? qs.get("per") : "cur", opacity: 0.85, excl: true, novel: true, mode: "map",
     sp: { pt: null, placing: false, basis: null, rate: null, years: 20, res: null, msg: null },
     fm: { loc: null, crops: [] }     // my-farm location is kept in memory only (never in the URL or storage)
   };
@@ -21,6 +21,8 @@
     if (p.length === 2 && isFinite(p[0]) && isFinite(p[1])) S.sp.pt = { latlng: { lat: p[0], lng: p[1] } };
     if (r >= 1 && r <= 150) S.sp.rate = Math.round(r); if (y >= 1 && y <= 30) S.sp.years = Math.round(y); if (b === "risk" || b === "hb") S.sp.basis = b; })();
   var byCode = {}; D.taxa.forEach(function (t) { byCode[t.code] = t; });
+  // field names by climate period: current, 2050s SSP2-4.5 (fut), 2050s SSP5-8.5 (hi; the published pea aphid map uses SSP3-7.0)
+  var PX = { cur: { s: "", g: "gc", r: "rc", i: "ic", p: "pctCur", d: "c" }, fut: { s: "F", g: "gf", r: "rf", i: "if", p: "pctFut", d: "f" }, hi: { s: "H", g: "gh", r: "rh", i: "ih", p: "pctHi", d: "h" } };
   if (!byCode[S.code]) S.code = "OWBM";
   var T = function (k) { return I[S.lang][k]; };
   // beneficial insects (2026-12-09): their map is biocontrol potential (documented presence x aphid prey), never "establishment risk";
@@ -40,6 +42,7 @@
   var hostName = function (h) { return S.lang === "fr" ? M.hosts[h].fr : M.hosts[h].en; };
   var thHa = function (km2) { return km2 / 10; };                      // km2 -> thousand ha
   var mAc = function (km2) { return km2 * 100 * 2.4710538 / 1e6; };   // km2 -> million acres
+  var P = function (v, d) { return esc(fmt(I[S.lang].pct, { p: nf(v, d) })); };   // "80%" in English, "80 %" in French
   function haText(km2) { var k = thHa(km2); return k >= 1000 ? nf(k / 1000, 2) + " " + esc(T("mHa")) : nf(k, k < 10 ? 1 : 0) + " " + esc(T("thHa")); }
 
   /* ---------- grid decoding ---------- */
@@ -53,19 +56,19 @@
     if (j !== N) throw new Error("grid length mismatch " + j + " vs " + N);
     return (cache[b64] = out);
   }
-  function impArr(t, basis, per) { return basis === "hb" ? u16(M.hb[t.v2.hb][per === "fut" ? "f" : "c"]) : u16(per === "fut" ? t.v2["if"] : t.v2.ic); }
+  function impArr(t, basis, per) { return u16(basis === "hb" ? M.hb[t.v2.hb][PX[per].d] : t.v2[PX[per].i]); }
   var rowLat = function (r) { return G.ymax - (r + 0.5) * G.res; };
   var kmx = function (r) { return 111.320 * Math.cos(rowLat(r) * Math.PI / 180) * G.res; }, KMY = 110.574 * G.res;
   function cellOf(latlng) { var c = Math.floor((latlng.lng - G.xmin) / G.res), r = Math.floor((G.ymax - latlng.lat) / G.res); return (c < 0 || r < 0 || c >= G.w || r >= G.h) ? -1 : r * G.w + c; }
   function clsIndex(v, t) { if (v < t.brks[0]) return 0; if (v < t.brks[1]) return 1; if (v < t.brks[2]) return 2; return 3; }
 
   /* ---------- map ---------- */
-  var HOME = [52.3, -106.5];
-  var map = L.map("map", { zoomControl: true, minZoom: 4, maxZoom: 9, maxBounds: [[35, -145], [68, -70]] }).setView(HOME, 5);
+  var PHONE = window.innerWidth < 700, HOME = PHONE ? [46.3, -106.5] : [52.3, -106.5], Z0 = PHONE ? 4 : 5;   // phones: all three Prairie provinces in view, above the legend
+  var map = L.map("map", { zoomControl: true, minZoom: 4, maxZoom: 9, maxBounds: [[PHONE ? 20 : 35, -145], [68, -70]] }).setView(HOME, Z0);
   var userMoved = false;
   map.on("dragstart zoomstart", function () { userMoved = true; });
   if (window.ResizeObserver) new ResizeObserver(function () { map.invalidateSize({ pan: true }); }).observe($("map"));
-  window.addEventListener("load", function () { map.invalidateSize(false); if (!userMoved) map.setView(HOME, 5, { animate: false }); });
+  window.addEventListener("load", function () { map.invalidateSize(false); if (!userMoved) map.setView(HOME, Z0, { animate: false }); });
   L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}", {
     attribution: "Esri, HERE, Garmin, &copy; OpenStreetMap contributors, and the GIS user community", maxZoom: 16 }).addTo(map);
   map.createPane("labels"); map.getPane("labels").style.zIndex = 650; map.getPane("labels").style.pointerEvents = "none";
@@ -84,6 +87,8 @@
   }
   var legend = L.control({ position: "bottomright" });
   legend.onAdd = function () { this._div = L.DomUtil.create("div", "legend"); return this._div; };
+  // legend line for the period; a published map has its own period and climate models
+  function perSub(t) { var pl = !isBen(t) && t.ver === "pub" && I[S.lang].legPub[t.code]; return (pl && pl[S.per]) || T("legSub")[S.per]; }
   function curLay() { return S.mode === "spread" ? (spBasis() === "hb" ? "host" : "risk") : S.mode === "farm" ? "risk" : S.lay; }
   legend.update = function () {
     var lay = curLay(); var t = byCode[S.code], h = "", i;
@@ -108,7 +113,7 @@
       h += "<b>" + esc(T("legHost")) + "</b><div class=\"sub\" style=\"margin:0 0 2px\">" + esc(hostName(t.v2.host)) + "</div>";
       for (i = 3; i >= 0; i--) h += '<div><i style="background:' + HOSTPAL[i] + '"></i>' + esc(T("hostCls")[i]) + "</div>";
     }
-    if (lay !== "host") h += '<div class="sub">' + esc(T("legSub")[S.per]) + "</div>";
+    if (lay !== "host") h += '<div class="sub">' + esc(perSub(t)) + "</div>";
     if (lay !== "clim") h += '<div class="sub">' + esc(lay === "risk" ? TB(t, "legCanada") : T("legCanada")) + "</div>";
     this._div.innerHTML = h;
   };
@@ -119,17 +124,17 @@
     if (S.mode === "farm") { setFarmPoint(e.latlng, null, false); return; }
     var t = byCode[S.code], k = cellOf(e.latlng); if (k < 0) return;
     var h = "<b>" + esc(tname(t)) + "</b><br><span style=\"color:#555\">" + esc(T("popTitle")) + "</span><br>";
-    var gc = u8(S.per === "fut" ? t.gf : t.gc)[k];
+    var gc = u8(t[PX[S.per].g])[k];
     if (gc === 255) { popup.setLatLng(e.latlng).setContent(h + esc(T("popNone"))).openOn(map); return; }
     h += esc(isBen(t) ? TB(t, "hValid") : T("popClim")) + ": <b>" + nf(gc / 100, 2) + "</b> (" + esc(T("climCls")[clsIndex(gc / 100, t)]) + ")<br>";
-    var rc = u8(S.per === "fut" ? t.v2.rf : t.v2.rc)[k];
+    var rc = u8(t.v2[PX[S.per].r])[k];
     if (rc === 255) h += '<span style="color:#555">' + esc(T("popOutside")) + "</span>";
     else {
       var lab = rc === 0 ? T("popNoRisk") : rc <= 3 ? TB(t, "riskCls")[rc] : rc === 7 ? TB(t, "popOut") : TB(t, "exclCls")[rc - 4];
       h += esc(TB(t, "popRisk")) + ": <b>" + esc(lab) + "</b><br>";
       var hk = u16(M.hosts[t.v2.host].g)[k] / 10, area = kmx(Math.floor(k / G.w)) * KMY;
-      h += esc(T("popHost")) + " (" + esc(hostName(t.v2.host)) + "): <b>" + nf(hk, hk < 10 ? 1 : 0) + " km²</b> (" + nf(100 * hk / area, 1) + " %)<br>";
-      if (t.v2.ddReq) { var dd = M.dd[t.v2.ddtag], v = u16(S.per === "fut" ? dd.f : dd.c)[k];
+      h += esc(T("popHost")) + " (" + esc(hostName(t.v2.host)) + "): <b>" + nf(hk, hk < 10 ? 1 : 0) + " km²</b> (" + P(100 * hk / area, 1) + ")<br>";
+      if (t.v2.ddReq) { var dd = M.dd[t.v2.ddtag], v = u16(dd[PX[S.per].d])[k];
         h += esc(fmt(T("popDD"), { b: nf(dd.base, dd.base % 1 ? 1 : 0) })) + ": <b>" + nf(v, 0) + "</b> (" + esc(fmt(T("popNeeds"), { r: nf(t.v2.ddReq, t.v2.ddReq % 1 ? 1 : 0) })) + ")"; }
     }
     popup.setLatLng(e.latlng).setContent(h).openOn(map);
@@ -230,11 +235,11 @@
     return esc(s) + (r ? ' · <a href="' + esc(r.url) + '" target="_blank" rel="noopener" title="' + esc(r.txt) + '">' + esc(shortRef(r)) + "</a>" : "");
   }
   function shortRef(r) { return r.short; }
-  /* v6 model rows (PROTOCOL R1-R10): ensemble fit, held-out skill by algorithm, predictors, R9 checks; for a published map (R10) its citation
-     and why the v6 model was not used. Pass/fail marks are words, never colour alone. */
+  /* v7 model rows (PROTOCOL_v7): skill on pooled held-out predictions (no run is chosen by its own fold), skill by algorithm, Prairie hold-out, predictors,
+     R9 checks; for a published map (R10) its citation and why our own model was not used. Pass/fail marks are words, never colour alone. */
   function okTxt(v) { var L2 = I[S.lang]; return v === true || v === "True" ? L2.r9ok : v === false || v === "False" ? L2.r9fail : L2.r9na; }
-  function v6Rows(t) {
-    var L2 = I[S.lang], m = t.v6, r = m.r9, h = "", row = function (k, v, n) { return "<tr><td>" + esc(k) + "</td><td" + (n ? ' class="n"' : "") + ">" + v + "</td></tr>"; };
+  function mdlRows(t) {
+    var L2 = I[S.lang], m = t.mdl, r = m.r9, h = "", row = function (k, v, n) { return "<tr><td>" + esc(k) + "</td><td" + (n ? ' class="n"' : "") + ">" + v + "</td></tr>"; };
     if (t.ver === "pub") {
       h += row(L2.verRow, esc(fmt(L2.verPub, { cite: m.pub.cite })));
       h += row(L2.pubMethodRow, esc(m.pub.method));
@@ -242,12 +247,14 @@
       h += row(L2.pubWhyRow, esc(fmt(L2.pubWhy, { z: nf(m.pub.own.zone, 0), k: m.pub.own.kappa == null ? "–" : nf(m.pub.own.kappa, 2) })));
     } else {
       if (isBen(t) && m.modelConf) h += row(L2.thConf, esc(L2.confShort[m.modelConf]));   // climate model kept for reference; not the map
-      h += row(L2.verRow, esc(fmt(L2.verV6, { n: nf(m.nmod, 0), rule: L2.ruleName[m.rule] })));
-      h += row(L2.ensRow, esc(fmt(L2.ensTxt, { tss: nf(t.tss, 2), auc: nf(t.auc, 2), cbi: nf(t.cbi, 2) })));
-      if (m.ho) h += row(L2.hoV6Row, esc(["GLM", "GAM", "MAXNET", "GBM", "RF"].filter(function (a) { return m.ho[a] != null; }).map(function (a) { return L2.algV6[a] + " " + nf(m.ho[a], 2); }).join(" · ")));
+      h += row(L2.verRow, esc(m.s2 ? fmt(L2.verS2, { m: L2.algName[m.s2.win], p: nf((t.vars || []).length, 0) }) + (m.s2.mem.some(function (a) { return a.slice(0, 3) === "PFN"; }) ? " Built with PriorLabs-TabPFN." : "") : L2.verV7));
+      h += row(L2.ensRow, esc(fmt(L2.ensTxt, { tss: nf(t.tss, 2), auc: nf(t.auc, 2), cbi: nf(t.cbi, 2), lo: nf(m.fold[0], 2), hi: nf(m.fold[1], 2) })));
+      h += row(L2.hoRow, esc(["GLM", "GAM", "MAXNET", "GBM", "RF", "SPL", "RFD", "XTR", "LGB", "PFN", "ICL", "MSN"].filter(function (a) { return m.ho[a] != null; }).map(function (a) { return L2.algName[a] + " " + nf(m.ho[a], 2); }).join(" · ")));
       if (m.r6fail) h += row(L2.r6Row, esc(L2.r6Fail));
+      h += row(L2.phRow, esc(m.ph ? fmt(L2.phTxt, { c: nf(m.ph.cap, 0), n: nf(m.ph.n, 0), b: nf(m.ph.bg, 0), auc: nf(m.ph.auc, 2) }) : L2.phNone));
       var vs = (t.vars || []).slice().sort(function (a, b) { return (t.imp[b] || 0) - (t.imp[a] || 0); });
-      h += row(L2.predRow, esc(vs.map(function (v) { return (L2.varName[v] || v) + (t.imp[v] != null ? " " + nf(t.imp[v], 0) + " %" : ""); }).join(", ")));
+      var vr = vs.length > 9 ? vs.splice(8) : [];
+      h += row(L2.predRow, esc(vs.map(function (v) { return (L2.varName[v] || v) + (t.imp[v] != null ? " " + fmt(L2.pct, { p: nf(t.imp[v], 0) }) : ""); }).join(", ") + (vr.length ? ", " + fmt(L2.predMore, { n: vr.length, p: nf(vr.reduce(function (s, v) { return s + (t.imp[v] || 0); }, 0), 0) }) : "")));
     }
     h += row(L2.recRow, nf(t.n, 0) + " (" + nf(t.nNA, 0) + ")", true);
     h += row(L2.r9Row, esc([
@@ -263,8 +270,22 @@
     if (t.v2.spread) { var r = M.refs[t.v2.spreadSrc]; return esc(fmt(T("spreadPub"), { r: t.v2.spread })) + (r ? ' · <a href="' + esc(r.url) + '" target="_blank" rel="noopener" title="' + esc(r.txt) + '">' + esc(shortRef(r)) + "</a>" : ""); }
     return esc(fmt(T("spreadPh"), { r: M.spreadPlaceholder }));
   }
+  /* plain verdict, now / 2050s chart and trust line (v7 design step); every number comes from the insect's data */
+  function lowerConf(a, b) { var o = ["Low", "Moderate", "High"]; return o[Math.min(o.indexOf(a), o.indexOf(b))]; }
+  function trendHTML(t) {
+    var G2 = I[S.lang].gl, v = t.v2, ben = isBen(t), x = [["cur", G2.now, v.pctAgz], ["fut", G2.med, v.pctAgzF], ["hi", G2.hi, v.pctAgzH]], a = x[1][2] - x[0][2], b = x[2][2] - x[0][2];
+    var k = Math.abs(a) < 5 && Math.abs(b) < 5 ? "same" : a >= 0 && b >= 0 ? "up" : a <= 0 && b <= 0 ? "down" : "mix";
+    var h = '<div class="trend' + (ben ? " ben" : "") + '" role="img" aria-label="' + esc((ben ? G2.trendB : G2.trend) + ": " + x.map(function (r) { return r[1] + " " + pctTxt(r[2]); }).join(", ")) + '">';
+    x.forEach(function (r) { h += '<div class="tr' + (r[0] === S.per ? " on" : "") + '"><span class="tl">' + esc(r[1]) + '</span><span class="tb"><i style="width:' + Math.max(0, Math.min(100, r[2])).toFixed(1) + '%"></i></span><span class="tv">' + esc(pctTxt(r[2])) + "</span></div>"; });
+    return h + '</div><p class="small">' + esc(fmt(G2[k], { a: pctTxt(x[1][2]), b: pctTxt(x[2][2]) })) + "</p>";
+  }
+  function trustHTML(t, pc) {
+    var G2 = I[S.lang].gl, c = isBen(t) ? t.conf : lowerConf(t.conf, pc.c), why = isBen(t) || pc.why.length ? pcWhyAll(t, pc) : "";
+    if (!isBen(t) && t.mdl && t.mdl.r6fail && t.ver !== "pub") why = (why ? why + "; " : "") + I[S.lang].r6Fail;
+    return '<div class="trust t-' + c + '"><b>' + esc(G2.trust) + "</b><p>" + esc(G2["t" + c]) + "</p>" + (why ? '<p class="small">' + esc(G2.why + why) + "</p>" : "") + "</div>";
+  }
   function renderCard() {
-    var t = byCode[S.code], v = t.v2, L2 = I[S.lang], h = "", fut = S.per === "fut";
+    var t = byCode[S.code], v = t.v2, L2 = I[S.lang], h = "", fut = S.per !== "cur";
     h += "<h2>" + esc(tname(t)) + "</h2><p class=\"sci\">" + esc(t.sci) + "</p>";
     h += '<div class="badges"><span class="badge ' + (t.group === "pest" ? "b-pest" : "b-ben") + '">' + esc(t.group === "pest" ? L2.pest : L2.ben) + "</span>";
     if (v.migrant) h += '<span class="badge b-mig">' + esc(L2.migrant) + "</span>";
@@ -274,12 +295,15 @@
       h += '<span class="badge b-' + t.conf + '">' + esc(L2.conf[t.conf]) + "</span>";
       h += '<span class="badge b-' + pc.c + '" title="' + esc(pcWhyAll(t, pc)) + '">' + esc(L2.pc[pc.c]) + "</span></div>";
     }
-    h += '<div class="kpis"><div class="kpi"><div class="v">' + nf(fut ? v.pctAgzF : v.pctAgz, 0) + ' %</div><div class="l">' + esc(fut ? TB(t, "kRiskF") : TB(t, "kRisk")) + '</div><div class="s">' + esc(fmt(TB(t, "kClim"), { p: nf(fut ? t.pctFut : t.pctCur, 0) })) + "</div></div>";
-    var hk = fut ? v.hostRiskF : v.hostRisk;
-    h += '<div class="kpi"><div class="v">' + nf(thHa(hk) / 1000, 2) + " " + esc(L2.mHa) + '</div><div class="l">' + esc(fut ? TB(t, "kHostF") : TB(t, "kHost")) + '</div><div class="s">' + nf(mAc(hk), 2) + " " + esc(L2.mAc) + " · " + nf(100 * hk / Math.max(1, v.hostKm2), 0) + " %</div></div></div>";
+    h += '<div class="kpis"><div class="kpi kmain"><div class="v">' + P(v["pctAgz" + PX[S.per].s], 0) + '</div><div class="l">' + esc(fut ? TB(t, "kRiskF") : TB(t, "kRisk")) + '</div><div class="s">' + esc(fmt(TB(t, "kClim"), { p: nf(t[PX[S.per].p], 0) })) + "</div></div>";
+    h += "</div>" + trendHTML(t) + trustHTML(t, pc);
+    var hk = v["hostRisk" + PX[S.per].s];
+    h += '<div class="kpis"><div class="kpi"><div class="v">' + nf(thHa(hk) / 1000, 2) + " " + esc(L2.mHa) + '</div><div class="l">' + esc(fut ? TB(t, "kHostF") : TB(t, "kHost")) + '</div><div class="s">' + nf(mAc(hk), 2) + " " + esc(L2.mAc) + " · " + P(100 * hk / Math.max(1, v.hostKm2), 0) + "</div></div></div>";
+    if (fut) h += '<p class="small">' + esc(perSub(t)) + "</p>";
     if (v.migrant) h += '<div class="note sp">' + esc(L2.migrantNote) + "</div>";
     if (L2.caveat[t.code]) h += '<div class="note warn">' + esc(L2.caveat[t.code]) + "</div>";
     h += prairieHTML(t);
+    h += '<details class="tech"><summary>' + esc(L2.gl.tech) + "</summary>";
     if (ben) {
       var docP = PRV.filter(function (p) { return t.ben.status[p] === "P"; });
       h += "<h3>" + esc(TB(t, "hWhat")) + "</h3><p class=\"small\" style=\"margin:2px 0\">" + esc(fmt(L2.benL.what, { inprov: inProv(docP), b: nf(v.riskKm2, 0), p: nf(v.pctAgz, 1), q: nf(t.ben.pctNoRec, 1), km: t.ben.recKm,
@@ -295,7 +319,7 @@
     if (v.prey) h += "<tr><td>" + esc(L2.preyRow) + "</td><td>" + esc(ben ? benPreyTxt(t) : TB(t, "preyTxt")) + "</td></tr>";
     h += "<tr><td>" + esc(L2.spreadRow) + "</td><td>" + spreadText(t) + "</td></tr></table>";
     h += "<h3>" + esc(TB(t, "hValid")) + "</h3><table class=\"m\">";
-    h += v6Rows(t) + "</table>";
+    h += mdlRows(t) + "</table></details>";
     h += '<div class="note">' + esc(TB(t, "general")) + "</div>";
     $("card").innerHTML = h;
     var lb = document.querySelector('#laySeg [data-lay="risk"]'); if (lb) lb.textContent = TB(t, "layRisk");   // "Biocontrol potential" for beneficials
@@ -411,7 +435,7 @@
       var Y = S.sp.years, c = R.crop[Y], a = R.area[Y];
       h += "<h3>" + esc(fmt(L2.spAfter, { y: Y })) + "</h3><div class=\"spk\">";
       h += '<div class="kpi"><div class="v">' + nf(a, 0) + ' km²</div><div class="l">' + esc(L2.spReached) + "</div></div>";
-      h += '<div class="kpi"><div class="v">' + haText(c) + '</div><div class="l">' + esc(L2.spCrop) + " (" + esc(hostName(t.v2.host)) + ')</div><div class="s">' + nf(mAc(c), 2) + " " + esc(L2.mAc) + " · " + nf(100 * c / R.total, 1) + " % " + esc(L2.spShare) + "</div></div></div>";
+      h += '<div class="kpi"><div class="v">' + haText(c) + '</div><div class="l">' + esc(L2.spCrop) + " (" + esc(hostName(t.v2.host)) + ')</div><div class="s">' + nf(mAc(c), 2) + " " + esc(L2.mAc) + " · " + P(100 * c / R.total, 1) + " " + esc(L2.spShare) + "</div></div></div>";
       h += "<h3>" + esc(L2.spChartTitle) + '</h3><div id="spChart"></div>';
       h += '<details class="tablev"><summary>' + esc(L2.spTable) + "</summary><table><thead><tr><th>" + [L2.spThYear, L2.spThArea, L2.spThCrop, L2.spThPct].map(esc).join("</th><th>") + "</th></tr></thead><tbody>";
       for (var y = 0; y <= Y; y++) h += '<tr><td class="n">' + y + '</td><td class="n">' + nf(R.area[y], 0) + '</td><td class="n">' + nf(thHa(R.crop[y]), 1) + '</td><td class="n">' + nf(100 * R.crop[y] / R.total, 1) + "</td></tr>";
@@ -472,13 +496,13 @@
     var W = 900, lw = 250, rw = 20, rh = 26, top = 30, H = top + rows.length * rh + 46, x0 = lw, x1 = W - rw;
     var X = function (v) { return x0 + (x1 - x0) * v / 100; };
     var s = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(L2.cmpTitle) + '">';
-    for (var v = 0; v <= 100; v += 20) s += '<line x1="' + X(v) + '" x2="' + X(v) + '" y1="' + (top - 8) + '" y2="' + (H - 40) + '" stroke="#e3e8e3"/><text x="' + X(v) + '" y="' + (H - 24) + '" font-size="12" fill="#6b766d" text-anchor="middle">' + v + "</text>";
+    for (var v = 0; v <= 100; v += 20) s += '<line x1="' + X(v) + '" x2="' + X(v) + '" y1="' + (top - 8) + '" y2="' + (H - 40) + '" stroke="#e3e8e3"/><text x="' + X(v) + '" y="' + (H - 24) + '" font-size="12" fill="#6b766d" text-anchor="middle">' + v + '</text><text x="' + X(v) + '" y="' + (top - 14) + '" font-size="12" fill="#6b766d" text-anchor="middle">' + v + "</text>";
     s += '<text x="' + ((x0 + x1) / 2) + '" y="' + (H - 4) + '" font-size="12" fill="#4a574c" text-anchor="middle">' + esc(L2.cmpAxis) + "</text>";
     rows.forEach(function (r, i) {
       var y = top + i * rh + rh / 2;
       if (r.hdr) { s += '<text x="0" y="' + (y + 5) + '" font-size="13" font-weight="700" fill="#1d2a1f">' + esc(r.hdr) + "</text>"; return; }
       var col = r.group === "pest" ? "#BD0026" : "#006D2C";
-      s += '<g class="rowg" data-code="' + r.code + '" tabindex="0" role="button" aria-label="' + esc(tname(r)) + ": " + nf(r.pctCur, 1) + " % → " + nf(r.v2.pctAgz, 1) + ' %">';
+      s += '<g class="rowg" data-code="' + r.code + '" tabindex="0" role="button" aria-label="' + esc(tname(r)) + ": " + P(r.pctCur, 1) + " → " + P(r.v2.pctAgz, 1) + '">';
       s += '<rect class="hit" x="0" y="' + (y - rh / 2) + '" width="' + W + '" height="' + rh + '" fill="transparent"/>';
       s += '<text x="10" y="' + (y + 4) + '" font-size="12.5" fill="#1d2a1f">' + esc(tname(r)) + (prConf(r).c === "Low" ? " *" : "") + "</text>";
       s += '<line x1="' + X(r.pctCur) + '" x2="' + X(r.v2.pctAgz) + '" y1="' + y + '" y2="' + y + '" stroke="#9aa59b" stroke-width="2"/>';
@@ -489,16 +513,16 @@
     $("cmpLegend").innerHTML = '<span><i class="dot" style="background:#8C8C8C"></i>' + esc(L2.cmpClim) + '</span><span><i class="dot" style="background:#BD0026"></i><i class="dot" style="background:#006D2C"></i>' + esc(L2.cmpRisk) + "</span><span>* " + esc(L2.cmpStar) + "</span>";
     Array.prototype.forEach.call(document.querySelectorAll("#cmpChart .rowg"), function (g) {
       var t = byCode[g.getAttribute("data-code")];
-      var html = "<b>" + esc(tname(t)) + "</b><br>" + esc(L2.cmpClim) + ": " + nf(t.pctCur, 1) + " %<br>" + esc(L2.cmpRisk) + ": " + nf(t.v2.pctAgz, 1) + " %<br>" + esc(L2.thHost) + ": " + nf(thHa(t.v2.hostRisk), 0);
+      var html = "<b>" + esc(tname(t)) + "</b><br>" + esc(L2.cmpClim) + ": " + P(t.pctCur, 1) + "<br>" + esc(L2.cmpRisk) + ": " + P(t.v2.pctAgz, 1) + "<br>" + esc(L2.cmpFut) + ": " + P(t.v2.pctAgzF, 1) + " / " + P(t.v2.pctAgzH, 1) + "<br>" + esc(L2.thHost) + ": " + nf(thHa(t.v2.hostRisk), 0);
       g.addEventListener("mousemove", function (e) { showTip(e, html); });
       g.addEventListener("mouseleave", function () { tip.hidden = true; });
       var go = function () { tip.hidden = true; S.lay = "risk"; syncSegs(); setTaxon(t.code); selectTab("map"); };
       g.addEventListener("click", go); g.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
     });
-    var tb = "<table><thead><tr><th>" + [L2.thInsect, L2.thGroup, L2.thClim, L2.thRisk, L2.thRiskF, L2.thHost, L2.thConf, L2.thPrConf].map(esc).join("</th><th>") + "</th></tr></thead><tbody>";
+    var tb = "<table><thead><tr><th>" + [L2.thInsect, L2.thGroup, L2.thClim, L2.thRisk, L2.thRiskF, L2.thRiskH, L2.thHost, L2.thConf, L2.thPrConf].map(esc).join("</th><th>") + "</th></tr></thead><tbody>";
     D.taxa.forEach(function (t) {
       tb += "<tr><td>" + esc(tname(t)) + " <i>(" + esc(t.sci) + ")</i></td><td>" + esc(t.group === "pest" ? L2.pest : L2.ben) + '</td><td class="n">' + nf(t.pctCur, 1) + '</td><td class="n">' + nf(t.v2.pctAgz, 1) +
-        '</td><td class="n">' + nf(t.v2.pctAgzF, 1) + '</td><td class="n">' + nf(thHa(t.v2.hostRisk), 0) + "</td><td>" + esc(L2.confShort[isBen(t) && t.v6.modelConf ? t.v6.modelConf : t.conf]) + "</td><td>" + esc(L2.pcShort[prConf(t).c]) + "</td></tr>";
+        '</td><td class="n">' + nf(t.v2.pctAgzF, 1) + '</td><td class="n">' + nf(t.v2.pctAgzH, 1) + '</td><td class="n">' + nf(thHa(t.v2.hostRisk), 0) + "</td><td>" + esc(L2.confShort[isBen(t) && t.mdl.modelConf ? t.mdl.modelConf : t.conf]) + "</td><td>" + esc(L2.pcShort[prConf(t).c]) + "</td></tr>";
     });
     $("cmpTable").innerHTML = tb + "</tbody></table>";
   }
@@ -515,11 +539,11 @@
     }
     switch (step) {
       case "data": if (t.conf === "Low") w.push("lowConf"); if (t.prFail) w.push("prFail"); if (t.nNA < 30) w.push("fewNA"); return [w.length ? "attn" : "todo", w.length ? w : ["none"]];
-      case "preds": if (t.ver === "pub") return ["attn", ["pubPreds"]]; return t.novelFut >= 5 ? ["attn", ["v6preds", "novel"]] : ["prog", ["v6preds"]];
+      case "preds": if (t.ver === "pub") return ["attn", ["pubPreds"]]; return t.novelFut >= 5 ? ["attn", ["v7preds", "novel"]] : ["prog", ["v7preds"]];
       case "bio": return v.ddReq ? ["prog", ["ddDone"]] : ["todo", ["ddTodo"]];
       case "host": return ["prog", ["hostDraft"]];
-      case "valid": var r9 = t.v6.r9, f = function (x) { return x === false || x === "False"; };
-        if (t.ver === "pub") w.push("pubMap"); if (t.v6.r6fail) w.push("r6fail"); if (f(r9.A)) w.push("r9A"); if (f(r9.B)) w.push("r9B"); if (f(r9.C)) w.push("r9C");
+      case "valid": var r9 = t.mdl.r9, f = function (x) { return x === false || x === "False"; };
+        if (t.ver === "pub") w.push("pubMap"); if (t.mdl.r6fail) w.push("r6fail"); if (f(r9.A)) w.push("r9A"); if (f(r9.B)) w.push("r9B"); if (f(r9.C)) w.push("r9C");
         if (r9.D != null) w.push(r9.D >= 75 ? "midgeOk" : "midgeFail");
         return w.length && !(w.length === 1 && w[0] === "midgeOk") ? ["attn", w] : ["prog", w.length ? w : ["r9ok"]];
       case "spread": if (t.group !== "pest") return ["na", ["benef"]]; if (v.migrant) return ["na", ["migr"]]; return v.spread ? ["prog", ["pubRate"]] : ["todo", ["noRate"]];
@@ -568,12 +592,12 @@
     var ev = loadEv(), q = function (s) { return '"' + String(s).replace(/"/g, '""') + '"'; };
     var rows = [["code", "species_en", "species_fr", "month_2027"].concat(STEPS).concat(["notes"]).join(",")];
     ordered().forEach(function (t) { rows.push([t.code, q(t.en), q(t.fr), I.en.months[monthOf(t.code)]].concat(STEPS.map(function (st) { return eff(ev, t, st); })).concat([q((ev.items[t.code] && ev.items[t.code].notes) || "")]).join(",")); });
-    download("IRIS_v6_evaluation_2027.csv", "﻿" + rows.join("\r\n"), "text/csv;charset=utf-8");
+    download("IRIS_v7_evaluation_2027.csv", "﻿" + rows.join("\r\n"), "text/csv;charset=utf-8");
   });
   $("evJson").addEventListener("click", function () {
-    var ev = loadEv(), out = { tool: "IRIS v6", kind: "evaluation-2027", exported: new Date().toISOString(), statusCodes: Object.keys(I.en.st), steps: STEPS, items: {} };
+    var ev = loadEv(), out = { tool: "IRIS v7", kind: "evaluation-2027", exported: new Date().toISOString(), statusCodes: Object.keys(I.en.st), steps: STEPS, items: {} };
     D.taxa.forEach(function (t) { var o = {}; STEPS.forEach(function (st) { o[st] = eff(ev, t, st); }); o.notes = (ev.items[t.code] && ev.items[t.code].notes) || ""; out.items[t.code] = o; });
-    download("IRIS_v6_evaluation_2027.json", JSON.stringify(out, null, 2), "application/json");
+    download("IRIS_v7_evaluation_2027.json", JSON.stringify(out, null, 2), "application/json");
   });
   $("evFile").addEventListener("change", function (e) {
     var f = e.target.files[0]; if (!f) return; var rd = new FileReader();
@@ -638,13 +662,14 @@
     }
   }
   function codeText(c, t) { var L2 = I[S.lang], r = TB(t, "rsn"); return (c === undefined || c === null || c < 0 || c === 255) ? L2.fmNoData : (r[c] || L2.fmNoData); }
+  function twoFut(a, b) { return a === b ? a : fmt(T("fmTwo"), { a: a, b: b }); }   // 2050s text: one value if both emission scenarios agree
   function rowPt(t, k, prov) {
-    var L2 = I[S.lang], rc = u8(t.v2.rc)[k], rf = u8(t.v2.rf)[k], st = prov ? K.status[t.code][prov] : "", rcl = TB(t, "riskCls");
+    var L2 = I[S.lang], rc = u8(t.v2.rc)[k], rf = u8(t.v2.rf)[k], rh = u8(t.v2.rh)[k], st = prov ? K.status[t.code][prov] : "", rcl = TB(t, "riskCls");
     var risk = rc >= 1 && rc <= 3, poss = !isBen(t) && !risk && (st === "P" || st === "S") && (rc === 0 || rc === 5);
     var hk = u16(M.hosts[t.v2.host].g)[k] / 10, sh = 100 * hk / (kmx(Math.floor(k / G.w)) * KMY);
     var o = { t: t, lvl: risk ? rc : poss ? 0.5 : 0, cls: risk ? "r" + rc : poss ? "poss" : "none", poss: poss,
       now: risk ? rcl[rc] : poss ? fmt(L2.fmPossible, { inprov: inProv([prov]) }) : codeText(rc, t),
-      fut: rf >= 1 && rf <= 3 ? rcl[rf] : codeText(rf, t),
+      fut: twoFut(rf >= 1 && rf <= 3 ? rcl[rf] : codeText(rf, t), rh >= 1 && rh <= 3 ? rcl[rh] : codeText(rh, t)),
       host: fmt(L2.fmHost, { host: hostName(t.v2.host), p: nf(sh, sh > 0 && sh < 10 ? 1 : 0), where: L2.fmWhereCell }) };
     o.nowS = poss ? L2.prPoss : o.now; o.futS = o.fut;   // compact forms for the printed table
     return o;
@@ -657,8 +682,8 @@
     var shareS = function (pc, ph) { return fmt(L2.pct, { p: pc }) + (ph > 0 ? " (" + fmt(L2.pct, { p: ph }) + ")" : ""); };
     return { t: t, lvl: r[0] > 0 ? 1 + r[0] / 100 + r[1] / 1e4 : poss ? 0.5 : 0, cls: r[0] > 0 ? "pa" : poss ? "poss" : "none", poss: poss,
       now: r[0] > 0 ? share(r[0], r[1]) : poss ? fmt(L2.fmPossible, { inprov: inProv([m.p]) }) : codeText(why, t),
-      fut: share(r[2], r[3]),
-      nowS: r[0] > 0 ? shareS(r[0], r[1]) : poss ? L2.prPoss : codeText(why, t), futS: shareS(r[2], r[3]),
+      fut: twoFut(share(r[2], r[3]), share(r[4], r[5])),
+      nowS: r[0] > 0 ? shareS(r[0], r[1]) : poss ? L2.prPoss : codeText(why, t), futS: twoFut(shareS(r[2], r[3]), shareS(r[4], r[5])),
       host: fmt(L2.fmHost, { host: hostName(t.v2.host), p: nf(hs, hs > 0 && hs < 10 ? 1 : 0), where: L2.fmWhereMuni }) };
   }
   function farmInfo() {
@@ -670,7 +695,7 @@
       o.line = loc0.src === "mine" || typeof loc0.src === "number" ? fmt(L2.fmPoint, { lat: nf(loc0.lat, 2), lon: nf(-loc0.lng, 2) }) : "";
       o.note = typeof loc0.src === "number" ? L2.fmTownNote : L2.fmCell;
       o.rows = D.taxa.map(function (t) { return rowPt(t, k, o.prov); });
-      ["c", "f"].forEach(function (p) { F.midge[p].forEach(function (g) { md.push(u16(g)[k] || null); }); });
+      ["c", "f", "h"].forEach(function (p) { F.midge[p].forEach(function (g) { md.push(u16(g)[k] || null); }); });
       o.md = md;
     } else {
       var m = F.munis[loc0.mi];
@@ -687,7 +712,7 @@
     var L2 = I[S.lang], h = '<div class="md"><b>' + esc(L2.mdTitle) + "</b>";
     if (!md || !md[0] || !md[1] || !md[2]) return h + '<p class="small">' + esc(L2.mdNA) + "</p></div>";
     h += '<p class="mdd">' + esc(fmt(L2.mdDates, { a: dayTxt(md[0]), b: dayTxt(md[1]), c: dayTxt(md[2]) })) + "</p>";
-    if (md[4] && md[1] - md[4] > 0) h += '<p class="small">' + esc(fmt(L2.mdFut, { b: dayTxt(md[4]), d: md[1] - md[4] })) + "</p>";
+    if (md[4] && md[1] - md[4] > 0) h += '<p class="small">' + esc(fmt(L2.mdFut, { b: dayTxt(md[4]), d: md[1] - md[4], b2: md[7] ? dayTxt(md[7]) : "–", d2: md[7] ? md[1] - md[7] : "–" })) + "</p>";
     h += '<p class="small">' + esc(L2.mdScout) + '</p><p class="small">' + esc(L2.mdNote) + "</p>";
     h += '<p class="small">' + esc(L2.srcLabel) + (compact ? srcLink(K.midge.src) : [K.midge.src].concat(K.midge.scout).map(srcLink).join("; ") + "; " + refLink(byCode.OWBM.v2.ddSrc)) + "</p></div>";
     return h;
@@ -708,6 +733,19 @@
     return h;
   }
   function sortRows(a, b) { return b.lvl - a.lvl || tname(a.t).localeCompare(tname(b.t), S.lang); }
+  function glanceHTML(o, pests) {   // counts by class, what to check first, how many of these maps are low confidence
+    var G2 = I[S.lang].gl, muni = S.fm.loc.kind === "muni", n = { hi: 0, mo: 0, lo: 0, no: 0 }, top = [], poss = 0, low = 0;
+    pests.forEach(function (r) {
+      if (prConf(r.t).c === "Low" || r.t.conf === "Low") low++;
+      if (r.poss) poss++;
+      if (muni) { if (r.lvl >= 1.5) { n.hi++; top.push(tname(r.t)); } else if (r.lvl >= 1) { n.mo++; top.push(tname(r.t)); } else n.no++; }
+      else { if (r.lvl === 3) n.hi++; else if (r.lvl === 2) n.mo++; else if (r.lvl === 1) n.lo++; else n.no++; if (r.lvl >= 2) top.push(tname(r.t)); }
+    });
+    var cell = function (c, v, l) { return '<div class="gc ' + c + '"><b>' + nf(v, 0) + "</b><span>" + esc(l) + "</span></div>"; }, list = top.slice(0, 3).join(", ");
+    var h = '<div class="glance' + (muni ? " g3" : "") + '"><h3>' + esc(G2.glance) + '</h3><div class="gcs">' + (muni ? cell("g-pa", n.hi, G2.half) + cell("g-pa2", n.mo, G2.part) : cell("g-r3", n.hi, G2.high) + cell("g-r2", n.mo, G2.mod) + cell("g-r1", n.lo, G2.low)) + cell("g-no", n.no, G2.none) + "</div>";
+    h += "<p><b>" + esc(top.length ? fmt(G2.check, { list: top.length > 3 ? fmt(G2.more, { list: list, n: top.length - 3 }) : list }) : muni ? G2.noneTopM : G2.noneTop) + "</b>" + (poss ? " " + esc(fmt(G2.poss, { n: poss })) : "") + "</p>";
+    return h + '<p class="small">' + (low ? esc(fmt(G2.conf, { n: low, m: pests.length })) + " " : "") + esc(G2.scout) + "</p></div>";
+  }
   function renderFarm() {
     var L2 = I[S.lang], h = "";
     if (!S.fm.loc) { $("fmBody").innerHTML = '<div class="note">' + esc(L2.fmNoLoc) + "</div>"; return; }
@@ -717,6 +755,7 @@
     h += '<div class="btnrow"><button type="button" class="pri fm" id="fmPrintBtn">' + esc(L2.fmPrint) + '</button><button type="button" class="sec fm" id="fmClearBtn">' + esc(L2.fmClear) + "</button></div>";
     var pests = o.rows.filter(function (r) { return r.t.group === "pest" && pestUsesCrops(r.t); }).sort(sortRows);
     var bens = o.rows.filter(function (r) { return r.t.group === "beneficial"; }).sort(sortRows);
+    if (o.prov && pests.length) h += glanceHTML(o, pests);
     h += '<h3 class="fsec">' + esc(S.fm.crops.length ? L2.fmPests : L2.fmPestsAll) + "</h3>";
     h += pests.length ? pests.map(function (r) { return rowHTML(r, o.prov); }).join("") : '<p class="small">' + esc(L2.fmNone) + "</p>";
     if (pestUsesCrops(byCode.OWBM)) h += midgeHTML(o.md);
@@ -783,6 +822,7 @@
   var TABS = ["map", "farm", "spread", "compare", "eval", "about", "surveys"];
   function selectTab(name) {
     TABS.forEach(function (n) { $("tab-" + n).setAttribute("aria-selected", n === name); });
+    var tabs = $("tab-" + name).parentNode; tabs.scrollLeft = $("tab-" + name).offsetLeft - tabs.offsetLeft - 16;
     var view = name === "spread" || name === "farm" ? "map" : name;
     ["map", "compare", "eval", "about", "surveys"].forEach(function (n) { $("view-" + n).hidden = n !== view; });
     $("view-map").setAttribute("aria-labelledby", "tab-" + (name === "spread" || name === "farm" ? name : "map"));
@@ -805,7 +845,7 @@
     document.documentElement.lang = S.lang;
     Array.prototype.forEach.call(document.querySelectorAll("[data-i18n]"), function (el) { var v = T(el.getAttribute("data-i18n")); if (typeof v === "string") el.textContent = v; });
     $("langBtn").textContent = S.lang === "fr" ? "English" : "Français"; $("langBtn").lang = S.lang === "fr" ? "en" : "fr";
-    document.title = S.lang === "fr" ? "IRIS v6 – Risque d’établissement, propagation, cultures touchées et enquêtes (prototype)" : "IRIS v6 – Insect establishment risk, spread, crop impact and surveys (prototype)";
+    document.title = S.lang === "fr" ? "IRIS v7 – Risque d’établissement, propagation, cultures touchées et enquêtes (prototype)" : "IRIS v7 – Insect establishment risk, spread, crop impact and surveys (prototype)";
     $("aboutBody").innerHTML = T("about"); $("footer").textContent = T("footer"); $("footContacts").innerHTML = T("contacts");
     if (window.IRIS_SURVEYS) window.IRIS_SURVEYS.setLang(S.lang);
     var rl = "<ul>"; Object.keys(M.refs).forEach(function (k) { var r = M.refs[k]; rl += '<li>' + esc(r.txt) + ' <a href="' + esc(r.url) + '" target="_blank" rel="noopener">' + esc(r.url) + "</a></li>"; });
