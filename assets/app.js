@@ -199,7 +199,7 @@
     if (w.k === "weak") return fmt(L2.benL.pcWhy.weak, { inprov: inProv(w.p) });
     return fmt(L2.pcWhy.capped, { n: w.n });
   }
-  function pcWhyAll(t, pc) { var L2 = I[S.lang]; return pc.why.length ? pc.why.map(prWhyText).join("; ") : isBen(t) ? L2.benL.pcWhy.ok : L2.pcWhy.ok; }
+  function pcWhyAll(t, pc) { var L2 = I[S.lang]; return pc.why.length ? pc.why.map(prWhyText).join("; ") : isBen(t) ? fmt(L2.benL.pcWhy.ok, { docd: benHasR(t) ? inProv(PRV.filter(function (p) { return t.ben.status[p] === "P"; })) : L2.benL.pcWhy.every }) : L2.pcWhy.ok; }
   // share in percent: one decimal below 10, "<0.1" for tiny non-zero shares
   function pctTxt(v) { return fmt(I[S.lang].pct, { p: v > 0 && v < 0.05 ? "<" + nf(0.1, 1) : nf(v, v > 0 && v < 10 ? 1 : 0) }); }
   function underProv(t) { if (isBen(t)) return []; var st = K.status[t.code]; return PRV.filter(function (p) { return (st[p] === "P" || st[p] === "S") && F.pctProv[t.code][p][0] < K.rule.minPct; }); }
