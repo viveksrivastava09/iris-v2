@@ -252,9 +252,6 @@
       h += row(L2.hoRow, esc(["GLM", "GAM", "MAXNET", "GBM", "RF", "SPL", "RFD", "XTR", "LGB", "PFN", "ICL", "MSN"].filter(function (a) { return m.ho[a] != null; }).map(function (a) { return L2.algName[a] + " " + nf(m.ho[a], 2); }).join(" · ")));
       if (m.r6fail) h += row(L2.r6Row, esc(L2.r6Fail));
       h += row(L2.phRow, esc(m.ph ? fmt(L2.phTxt, { c: nf(m.ph.cap, 0), n: nf(m.ph.n, 0), b: nf(m.ph.bg, 0), auc: nf(m.ph.auc, 2) }) : L2.phNone));
-      var vs = (t.vars || []).slice().sort(function (a, b) { return (t.imp[b] || 0) - (t.imp[a] || 0); });
-      var vr = vs.length > 9 ? vs.splice(8) : [];
-      h += row(L2.predRow, esc(vs.map(function (v) { return (L2.varName[v] || v) + (t.imp[v] != null ? " " + fmt(L2.pct, { p: nf(t.imp[v], 0) }) : ""); }).join(", ") + (vr.length ? ", " + fmt(L2.predMore, { n: vr.length, p: nf(vr.reduce(function (s, v) { return s + (t.imp[v] || 0); }, 0), 0) }) : "")));
     }
     h += row(L2.recRow, nf(t.n, 0) + " (" + nf(t.nNA, 0) + ")", true);
     h += row(L2.r9Row, esc([
@@ -265,6 +262,41 @@
     ].filter(Boolean).join(" ")));
     return h;
   }
+  /* predictors considered and used (t25): card section, and the tables in About */
+  var PR = window.IRIS_PRED;
+  function pvName(v, pub) { var L2 = I[S.lang]; return (pub && L2.pr.pv[v]) || L2.varName[v] || v; }
+  function lcFirst(s) { return s.charAt(0).toLowerCase() + s.slice(1); }
+  function predWhy(d, p) {
+    var X = I[S.lang].pr;
+    return fmt(X.why[d[1]], { x: d[1] === "r" ? d[2].map(function (v) { return lcFirst(pvName(v)); }).join(S.lang === "fr" ? " et " : " and ") : "", p: d[1] === "g" ? nf(d[2], 0) : "", z: X.zone[p.prov || "all"] });
+  }
+  function predHTML(t) {
+    var X = I[S.lang].pr, pub = t.ver === "pub", p = pub ? PR.pub[t.code] : PR.taxa[t.code], pc = pub ? p.pct : t.imp, ben = isBen(t), nd = p.drop.length, mx = pc ? pc[p.used[0]] : 0;
+    var h = '<details class="tech" id="cardPred"><summary>' + esc(pub && !nd ? fmt(X.sumPub, { u: p.used.length }) : fmt(X.sum, { u: p.used.length, c: p.used.length + nd })) + "</summary>", P2 = function (s) { return '<p class="small">' + esc(s) + "</p>"; };
+    h += P2((ben ? X.ben + " " : "") + (pub ? fmt(X.introPub, { cite: t.mdl.pub.cite }) : p.set === "all" ? (ben ? X.introAllB : X.introAll) : X.introList + " " + (ben ? X.triedB : X.tried)));
+    h += '<table class="m pt pu"><thead><tr><th>' + esc(X.used) + '</th><th class="n" colspan="2">' + esc(pc ? (pub ? X.impPub : X.imp) : "") + "</th></tr></thead><tbody>";
+    p.used.forEach(function (v) { h += '<tr data-v="' + v + '"><td' + (pc ? "" : ' colspan="3"') + ">" + esc(pvName(v, pub)) + "</td>" + (pc ? '<td class="pb"><span class="tb"><i style="width:' + (100 * pc[v] / mx).toFixed(1) + '%"></i></span></td><td class="n">' + esc(pctTxt(pc[v])) + "</td>" : "") + "</tr>"; });
+    h += "</tbody></table>";
+    if (!pc) h += P2(X.noImp); else if (p.used.length > 9 && !pub) h += P2(X.manyNote);
+    if (pub && pc && pc.hii > 50) h += '<div class="note warn">' + esc(X.hii) + "</div>";
+    if (nd) { h += '<table class="m pt pd"><thead><tr><th colspan="2">' + esc(X.drop) + "</th></tr></thead><tbody>"; p.drop.forEach(function (d) { h += '<tr data-v="' + d[0] + '"><td>' + esc(pvName(d[0], pub)) + "</td><td>" + esc(predWhy(d, p)) + "</td></tr>"; }); h += "</tbody></table>"; }
+    else if (!pub) h += '<p class="small"><b>' + esc(X.drop) + "</b><br>" + esc(X.none) + "</p>";
+    if (!ben) h += P2((t.v2.ddReq ? X.mapBoth : X.mapHost) + " " + X.held);
+    return h + '<p><button type="button" class="sec" id="predMore">' + esc(X.more) + "</button></p></details>";
+  }
+  function predTables() {
+    var L2 = I[S.lang], X = L2.pr, tx = D.taxa.filter(function (t) { return PR.taxa[t.code]; }), st = {};
+    tx.forEach(function (t) { var p = PR.taxa[t.code]; st[t.code] = {}; p.used.forEach(function (v) { st[t.code][v] = 2; }); p.drop.forEach(function (d) { st[t.code][d[0]] = 1; }); });
+    var cnt = function (v, g) { var u = 0, c = 0; tx.forEach(function (t) { if (t.group === g && st[t.code][v]) { c++; if (st[t.code][v] === 2) u++; } }); return c ? u + " / " + c : "–"; };
+    var h = '<h2 id="predH" tabindex="-1">' + esc(X.h) + "</h2><p>" + esc(fmt(X.lede, { n: tx.length, l: PR.layers.length })) + '</p><p class="small">' + esc(X.defn) + '</p><div class="ptab"><table id="predList"><thead><tr>' + X.th.map(function (s) { return "<th>" + esc(s) + "</th>"; }).join("") + "</tr></thead><tbody>";
+    var body = function (cell, span) { var g = "", o = ""; PR.layers.forEach(function (l) { if (l.g !== g) { g = l.g; o += '<tr class="pg"><th colspan="' + span + '">' + esc(X.grp[g]) + "</th></tr>"; } o += '<tr data-v="' + l.id + '">' + cell(l) + "</tr>"; }); return o + "</tbody></table></div>"; };
+    h += body(function (l) { return "<td>" + esc(L2.varName[l.id]) + "</td><td>" + esc(X.d[l.id]) + '</td><td><a href="' + esc(X.url[l.g]) + '" target="_blank" rel="noopener">' + esc(X.src[l.g]) + '</a></td><td class="n">' + cnt(l.id, "pest") + '</td><td class="n">' + cnt(l.id, "beneficial") + "</td>"; }, 5);
+    h += "<p>" + esc(X.never) + '</p><details class="tech"><summary>' + esc(X.matrix) + '</summary><p class="small pk">' + esc(X.key) + '</p><div class="ptab" tabindex="0" role="region" aria-label="' + esc(X.matrix) + '"><table id="predMx"><thead><tr><th>' + esc(X.th[0]) + "</th>" + tx.map(function (t) { return '<th class="vh"><span>' + esc(tname(t)) + "</span></th>"; }).join("") + "</tr></thead><tbody>";
+    h += body(function (l) { return '<th scope="row">' + esc(L2.varName[l.id]) + "</th>" + tx.map(function (t) { var k = st[t.code][l.id] || 0, w = [X.mNo, X.mDrop, X.mUsed][k]; return '<td class="k' + k + '" title="' + esc(tname(t) + " – " + L2.varName[l.id] + ": " + w) + '"><span aria-hidden="true">' + ["", "○", "●"][k] + '</span><span class="vhid">' + esc(w) + "</span></td>"; }).join(""); }, tx.length + 1) + "</details>";
+    h += "<h3>" + esc(X.pubH) + "</h3><ul>" + D.taxa.filter(function (t) { return PR.pub[t.code]; }).map(function (t) { var p = PR.pub[t.code]; return "<li><b>" + esc(tname(t)) + "</b> (" + esc(t.mdl.pub.cite) + ")" + esc(S.lang === "fr" ? "\u00a0: " : ": ") + esc(p.used.map(function (v) { return lcFirst(pvName(v, true)) + (p.pct ? " " + pctTxt(p.pct[v]) : ""); }).join(", ")) + ".</li>"; }).join("") + "</ul>";
+    $("predTab").innerHTML = h;
+  }
+  $("card").addEventListener("click", function (e) { if (e.target && e.target.id === "predMore") { selectTab("about"); $("predH").focus({ preventScroll: true }); $("predH").scrollIntoView(); } });
   function spreadText(t) {
     if (t.v2.migrant || t.group === "beneficial") return esc(T("spreadNA"));
     if (t.v2.spread) { var r = M.refs[t.v2.spreadSrc]; return esc(fmt(T("spreadPub"), { r: t.v2.spread })) + (r ? ' · <a href="' + esc(r.url) + '" target="_blank" rel="noopener" title="' + esc(r.txt) + '">' + esc(shortRef(r)) + "</a>" : ""); }
@@ -303,7 +335,7 @@
     if (v.migrant) h += '<div class="note sp">' + esc(L2.migrantNote) + "</div>";
     if (L2.caveat[t.code]) h += '<div class="note warn">' + esc(L2.caveat[t.code]) + "</div>";
     h += prairieHTML(t);
-    h += '<details class="tech"><summary>' + esc(L2.gl.tech) + "</summary>";
+    h += predHTML(t) + '<details class="tech"><summary>' + esc(L2.gl.tech) + "</summary>";
     if (ben) {
       var docP = PRV.filter(function (p) { return t.ben.status[p] === "P"; });
       h += "<h3>" + esc(TB(t, "hWhat")) + "</h3><p class=\"small\" style=\"margin:2px 0\">" + esc(fmt(L2.benL.what, { inprov: inProv(docP), b: nf(v.riskKm2, 0), p: nf(v.pctAgz, 1), q: nf(t.ben.pctNoRec, 1), km: t.ben.recKm,
@@ -846,7 +878,7 @@
     Array.prototype.forEach.call(document.querySelectorAll("[data-i18n]"), function (el) { var v = T(el.getAttribute("data-i18n")); if (typeof v === "string") el.textContent = v; });
     $("langBtn").textContent = S.lang === "fr" ? "English" : "Français"; $("langBtn").lang = S.lang === "fr" ? "en" : "fr";
     document.title = S.lang === "fr" ? "IRIS v7 – Risque d’établissement, propagation, cultures touchées et enquêtes (prototype)" : "IRIS v7 – Insect establishment risk, spread, crop impact and surveys (prototype)";
-    $("aboutBody").innerHTML = T("about"); $("footer").textContent = T("footer"); $("footContacts").innerHTML = T("contacts");
+    $("aboutBody").innerHTML = T("about"); predTables(); $("footer").textContent = T("footer"); $("footContacts").innerHTML = T("contacts");
     if (window.IRIS_SURVEYS) window.IRIS_SURVEYS.setLang(S.lang);
     var rl = "<ul>"; Object.keys(M.refs).forEach(function (k) { var r = M.refs[k]; rl += '<li>' + esc(r.txt) + ' <a href="' + esc(r.url) + '" target="_blank" rel="noopener">' + esc(r.url) + "</a></li>"; });
     $("refList").innerHTML = rl + "</ul>";

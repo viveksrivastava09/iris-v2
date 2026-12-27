@@ -235,3 +235,11 @@ details.tech{border-top:1px solid var(--line);margin-top:20px;padding-top:8px}de
 @media (max-width:900px){.mapwrap{height:52vh}#fmRep{order:4}.tabs{order:3;width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}.tabs button{flex:none;margin-bottom:0;padding:12px 8px}.tabs button.svbtn{margin:4px 8px}.tag{display:none}.hdr{min-height:0}}
 @media (min-width:901px) and (max-width:1340px){.tabs{order:3;width:100%}}   /* logo and language button on the first line, tabs on the second */
 .evtable textarea{width:100%;min-width:120px;box-sizing:border-box}
+/* predictors (t25) */
+#cardPred+details.tech{margin-top:0}
+table.pt{margin:8px 0 12px}table.pt thead th{border-bottom:1px solid var(--line);font-weight:600;font-size:12.5px}table.pt th.n{text-align:right}table.pt td{padding:4px}
+.pu td.pb{width:72px;vertical-align:middle}.pu .tb{display:block;height:8px}.pu .tb i{background:var(--g)}.pu td.n{width:48px}.pd td:first-child{width:42%}.pd td+td{color:var(--ink2)}
+.ptab{margin:12px 0;overflow-x:auto}.ptab table{border-collapse:collapse;width:100%;font-size:13px;background:#fff}.ptab th,.ptab td{border:1px solid var(--line);padding:4px 8px;text-align:left;vertical-align:top}.ptab td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ptab .pg th{background:var(--g2)}#predMx{font-size:12px;width:auto}#predMx th.vh{vertical-align:bottom;padding:8px 4px}#predMx th.vh span{writing-mode:vertical-rl;text-orientation:sideways;transform:rotate(180deg);white-space:nowrap;font-weight:600}
+#predMx th[scope=row],#predMx thead th:first-child{position:sticky;left:0;background:#fff;font-weight:400;min-width:176px;z-index:1}#predMx td{text-align:center;padding:4px;color:var(--g)}#predMx td.k1{color:var(--mute)}.pk{white-space:pre-wrap}
+.vhid{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}#predMx td{position:relative}
