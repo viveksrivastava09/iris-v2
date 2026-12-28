@@ -268,7 +268,7 @@
   function lcFirst(s) { return s.charAt(0).toLowerCase() + s.slice(1); }
   function predWhy(d, p) {
     var X = I[S.lang].pr;
-    return fmt(X.why[d[1]], { x: d[1] === "r" ? d[2].map(function (v) { return lcFirst(pvName(v)); }).join(S.lang === "fr" ? " et " : " and ") : "", p: d[1] === "g" ? nf(d[2], 0) : "", z: X.zone[p.prov || "all"] });
+    return fmt(X.why[d[1]], { x: d[1] === "r" ? d[2].map(function (v) { return lcFirst(pvName(v)); }).join(S.lang === "fr" ? " et " : " and ") : "", p: d[1] === "g" ? nf(d[2], 0) : d[1] === "i" ? pctTxt(d[2] || 0.01) : "", z: X.zone[p.prov || "all"] });
   }
   function predHTML(t) {
     var X = I[S.lang].pr, pub = t.ver === "pub", p = pub ? PR.pub[t.code] : PR.taxa[t.code], pc = pub ? p.pct : t.imp, ben = isBen(t), nd = p.drop.length, mx = pc ? pc[p.used[0]] : 0;
