@@ -268,7 +268,7 @@
   function lcFirst(s) { return s.charAt(0).toLowerCase() + s.slice(1); }
   function predWhy(d, p) {
     var X = I[S.lang].pr;
-    return fmt(X.why[d[1]], { x: d[1] === "r" ? d[2].map(function (v) { return lcFirst(pvName(v)); }).join(S.lang === "fr" ? " et " : " and ") : "", p: d[1] === "g" ? nf(d[2], 0) : d[1] === "i" ? pctTxt(d[2] || 0.01) : "", z: X.zone[p.prov || "all"] });
+    return fmt(X.why[d[1]], { x: d[1] === "r" || d[1] === "q" ? d[2].map(function (v) { return lcFirst(pvName(v)); }).join(S.lang === "fr" ? " et " : " and ") : "", p: d[1] === "g" ? nf(d[2], 0) : d[1] === "i" ? pctTxt(d[2] || 0.01) : "", z: X.zone[p.prov || "all"] });
   }
   function predHTML(t) {
     var X = I[S.lang].pr, pub = t.ver === "pub", p = pub ? PR.pub[t.code] : PR.taxa[t.code], pc = pub ? p.pct : t.imp, ben = isBen(t), nd = p.drop.length, mx = pc ? pc[p.used[0]] : 0;
@@ -277,7 +277,7 @@
     h += '<table class="m pt pu"><thead><tr><th>' + esc(X.used) + '</th><th class="n" colspan="2">' + esc(pc ? (pub ? X.impPub : X.imp) : "") + "</th></tr></thead><tbody>";
     p.used.forEach(function (v) { h += '<tr data-v="' + v + '"><td' + (pc ? "" : ' colspan="3"') + ">" + esc(pvName(v, pub)) + "</td>" + (pc ? '<td class="pb"><span class="tb"><i style="width:' + (100 * pc[v] / mx).toFixed(1) + '%"></i></span></td><td class="n">' + esc(pctTxt(pc[v])) + "</td>" : "") + "</tr>"; });
     h += "</tbody></table>";
-    if (!pc) h += P2(X.noImp); else if (p.used.length > 9 && !pub) h += P2(X.manyNote);
+    if (!pc) h += P2(X.noImp);
     if (pub && pc && pc.hii > 50) h += '<div class="note warn">' + esc(X.hii) + "</div>";
     if (nd) { h += '<table class="m pt pd"><thead><tr><th colspan="2">' + esc(X.drop) + "</th></tr></thead><tbody>"; p.drop.forEach(function (d) { h += '<tr data-v="' + d[0] + '"><td>' + esc(pvName(d[0], pub)) + "</td><td>" + esc(predWhy(d, p)) + "</td></tr>"; }); h += "</tbody></table>"; }
     else if (!pub) h += '<p class="small"><b>' + esc(X.drop) + "</b><br>" + esc(X.none) + "</p>";
